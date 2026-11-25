@@ -34,3 +34,11 @@ exports/
 /docs/reports/evidence/
 /docs/reports/AUTONOMOUS-*.md
 dist-e2e/
+
+# Playwright writes screenshots to a literal "undefined/" folder when
+# AA_EVIDENCE_DIR is unset; test-results/ holds run artefacts.
+undefined/
+test-results/
+
+# Unpublished internal working notes, baselines and evidence.
+_internal/
