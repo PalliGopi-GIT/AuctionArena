@@ -18,12 +18,21 @@ const integer = (key, fallback, min, max) => {
   if (!Number.isInteger(n) || n < min || n > max) throw new Error('Invalid ' + key);
   return n;
 };
-const users = integer('users', 1000, 10, 3000), rooms = users / 10;
-const instances = integer('instances', 1, 1, 10), peers = integer('generators', instances, instances, 20);
+const splitArg = args.split ? args.split.split(',').map(Number) : null;
+if (splitArg && (!splitArg.length || splitArg.some(n => !Number.isInteger(n) || n < 10 || n > 3000))) throw new Error('Invalid --split user counts.');
+const users = splitArg ? splitArg.reduce((sum, n) => sum + n, 0) : integer('users', 1000, 10, 3000);
+const instances = splitArg ? splitArg.length : integer('instances', 1, 1, 10);
+const peers = splitArg ? splitArg.length : integer('generators', instances, instances, 20);
+const roomSize = integer('roomSize', 10, 3, 20);
+const rooms = splitArg ? splitArg.reduce((sum, n) => sum + Math.ceil(n / roomSize), 0) : users / roomSize;
+const owners = integer('owners', 2, 2, 8);
+const bidRounds = integer('bids', 8, 1, 50);
+const duration = integer('duration', 70000, 20000, 600000);
+const depth = args.depth === 'true';
+const bidSpread = integer('bidSpreadMs', depth ? 0 : 40000, 0, 600000);
 const basePort = integer('port', 9140, 1024, 65535 - instances);
 const ramp = integer('ramp', 20, peers, 100);
 const mode = args.mode ?? 'quick';
-const depth = args.depth === 'true';
 const sharedDirectory = args.sharedDirectory === 'true';
 const dedicatedDirectory = args.dedicatedDirectory === 'true';
 if (dedicatedDirectory && !sharedDirectory) throw new Error('A dedicated Directory requires sharedDirectory=true.');
@@ -54,7 +63,8 @@ const marks = join(privateDir, 'barriers');
 mkdirSync(marks);
 const pair = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { format: 'pem', type: 'pkcs8' }, publicKeyEncoding: { format: 'pem', type: 'spki' } });
 const processes = [], runtimes = [], generators = [], states = [], host = [];
-const experiment = { users, rooms, roomSize: 10, instances, generators: peers, mode, depth, ramp, controls, sharedDirectory, dedicatedDirectory, profile, compression, serverCompression, affinity: topology,
+const experiment = { users, rooms, roomSize, owners, bidRounds, duration, instances, generators: peers, mode, depth, ramp, controls, sharedDirectory, dedicatedDirectory, profile, compression, serverCompression, affinity: topology,
+  ...(splitArg ? { split: splitArg } : {}),
   bundleSha256: createHash('sha256').update(readFileSync(bundle)).digest('hex'), node: process.version,
   host: { cpu: cpus()[0]?.model, logicalProcessors: availableParallelism(), totalBytes: totalmem(), memoryFloorBytes: floor },
   started: new Date().toISOString(), syntheticState: privateDir, pass: false };
@@ -184,12 +194,13 @@ LOCAL_BID_TIMING=1
     if (topology === 'split') setMask(workerdPid, experiment.masks.server);
   }
   for (let i = 0; i < peers; i++) {
-    const localRooms = Math.floor(rooms / peers) + Number(i < rooms % peers);
+    const localRooms = splitArg ? Math.ceil(splitArg[i] / roomSize) : Math.floor(rooms / peers) + Number(i < rooms % peers);
+    const localUsers = splitArg ? splitArg[i] : localRooms * roomSize;
     const instance = i % instances, port = basePort + instance;
     const balanced = n => Math.floor(n / peers) + Number(i < n % peers);
     const gen = start('generator-' + i, process.execPath, [join(scripts, 'load-worker.mjs'), '--base=http://127.0.0.1:' + port,
-      '--users=' + localRooms * 10, '--roomSize=10', '--bidSpreadMs=' + (depth ? 0 : 40000), '--duration=70000', '--timerSeconds=' + (depth ? 10 : 60), '--depth=' + depth,
-      '--bids=8', '--separateStart=true', '--strict=true', '--trace=true', '--mode=' + (depth && i % 2 ? 'standard' : mode), '--isolateTraffic=' + controls,
+      '--users=' + localUsers, '--roomSize=' + roomSize, '--bidSpreadMs=' + (depth ? 0 : bidSpread), '--duration=' + duration, '--timerSeconds=' + (depth ? 10 : 60), '--depth=' + depth,
+      '--bids=' + bidRounds, '--owners=' + owners, '--separateStart=true', '--strict=true', '--trace=true', '--mode=' + (depth && i % 2 ? 'standard' : mode), '--isolateTraffic=' + controls,
       '--compression=' + compression,
       ...(profile ? ['--inspectPort=' + (port + 100)] : []),
       '--connectConcurrency=' + balanced(ramp), '--setupConcurrency=' + balanced(20),
@@ -247,13 +258,13 @@ LOCAL_BID_TIMING=1
     experiment.diagnostic = 'full-auction wall-clock soak';
     experiment.fullAuctions = reports.flatMap(r=>r.fullAuctions ?? []);
     experiment.pass = integrity.every(r=>r.pass) && experiment.fullAuctions.length===rooms &&
-      reports.every(r=>!r.failed && !r.http.errors && !r.sockets.closedEarly && !r.sockets.errors && r.connections.connected===r.setup.rooms*10) &&
+      reports.every(r=>!r.failed && !r.http.errors && !r.sockets.closedEarly && !r.sockets.errors && r.connections.connected===r.setup.rooms*roomSize) &&
       experiment.fullAuctions.every(a=>{
         const row=integrity.flatMap(r=>r.roomDetails).find(r=>r.code===a.code);
-        return a.members===10 && a.lots===({quick:80,standard:120})[a.mode] &&
+        return a.members===roomSize && a.lots===({quick:80,standard:120})[a.mode] &&
           row?.status==='COMPLETED' && row.soldPlayers===a.sold && row.unsoldPlayers===a.unsold;
       });
-  } else Object.assign(experiment, strictVerdict(reports, integrity, rooms, instances, { sharedDirectory, directoryIntegrity }));
+  } else Object.assign(experiment, strictVerdict(reports, integrity, rooms, instances, { sharedDirectory, directoryIntegrity, roomSize, owners, bidRounds, durationMs: duration, bidP95Limit: 300, broadcastP95Limit: 250 }));
 } catch (error) { experiment.failure = error.message; }
 finally {
   clearInterval(watch); stop();
@@ -261,7 +272,7 @@ finally {
     const path = join(output, 'integrity-' + i + '.json');
     if (existsSync(state) && !existsSync(path)) {
       let expected = 0;
-      for (let j = i; j < peers; j += instances) expected += Math.floor(rooms / peers) + Number(j < rooms % peers);
+      for (let j = i; j < peers; j += instances) expected += splitArg ? Math.ceil(splitArg[j] / roomSize) : Math.floor(rooms / peers) + Number(j < rooms % peers);
       const result = spawnSync(process.execPath, ['--no-warnings', join(scripts, 'check-load-integrity.mjs'), state, String(expected)], { encoding: 'utf8', maxBuffer: 32 * 2 ** 20, windowsHide: true });
       try { save(path, JSON.parse(result.stdout)); } catch { experiment.integrityUnavailable = true; }
     }
