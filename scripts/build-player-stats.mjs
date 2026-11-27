@@ -6,14 +6,22 @@
  * Kept separate from catalog.json so room snapshots and WebSocket broadcasts
  * never carry career statistics.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
-const source = 'Assets/ipl_player_pool_250_with_career_stats.csv';
+import { basename } from 'node:path';
+
+const source = process.argv[2] ?? 'Assets/ipl_player_pool_250_with_career_stats.csv';
 const target = 'packages/catalog/src/data/player-stats.json';
 
+if (!existsSync(source)) {
+  console.error('Statistics CSV missing. Run node scripts/build-player-stats.mjs <path-to-owner-supplied.csv>.');
+  process.exit(1);
+}
 const text = readFileSync(source, 'utf8').replace(/^\uFEFF/, '');
 const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
 const headers = lines[0].split(',');
+const required = ['seed_id', 'ipl_first_season', 'ipl_last_season', 'licensed_source', 'match_method', 'ipl_seasons_played', 'ipl_matches', 'bat_innings', 'bat_runs', 'balls_faced', 'not_outs', 'highest_score', 'bat_average', 'bat_strike_rate', 'fifties', 'hundreds', 'fours', 'sixes', 'ducks', 'bowl_innings', 'overs_bowled', 'runs_conceded', 'wickets', 'bowl_average', 'economy', 'bowl_strike_rate', 'best_bowling', 'three_wkt_hauls', 'five_wkt_hauls'];
+if (required.some(header => !headers.includes(header))) throw new Error('Statistics CSV is missing required columns.');
 const rows = lines.slice(1).map(line => {
   // No quoted commas appear in this dataset, but split defensively.
   const cells = line.match(/("([^"]|"")*"|[^,]*)(,|$)/g) ?? [];
@@ -70,10 +78,14 @@ for (const row of rows) {
   };
 }
 
+const catalog = JSON.parse(readFileSync('packages/catalog/src/data/catalog.json', 'utf8'));
+if (rows.length !== catalog.players.length || !catalog.players.every(player => Object.hasOwn(stats, player.id))) {
+  throw new Error('Statistics CSV must contain exactly one row per catalog player. Existing dataset preserved.');
+}
 const seasonsSorted = [...seasons].sort((a, b) => a - b);
 const payload = {
   datasetVersion: 'ipl-career-v1',
-  generatedFrom: 'ipl_player_pool_250_with_career_stats.csv',
+  generatedFrom: basename(source),
   generatedAt: new Date().toISOString().slice(0, 10),
   sourceNote: 'Owner-supplied dataset. Coverage reported as IPL seasons '
     + seasonsSorted[0] + '-'
