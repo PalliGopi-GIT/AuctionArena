@@ -1,4 +1,0 @@
-{
-  "app": "npx tsx infra/app.ts",
-  "output": "infra/cdk.out"
-}

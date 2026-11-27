@@ -1,6 +1,6 @@
 # Cloudflare transition: source audit
 
-The owner selected a Cloudflare target. The root master records the restoration from its changelog and deviation register; missing original details remain open. This audit records the source before Phase 2. On 13 November 2026 the owner authorized local hardening; its current changes and limits are in [WP2-LOCAL-BOUNDS](../plan/tasks/WP2-LOCAL-BOUNDS.md). This audit does not claim a deployed or production-ready runtime. The root master retains its v2.0 text as superseded history; its full original and prior records are under ../archive/aws-v2/.
+The owner selected a Cloudflare target. The root master records the restoration from its changelog and deviation register; missing original details remain open. This audit records the source before Phase 2. On 13 November 2026 the owner authorized local hardening; its current changes and limits are in [WP2-LOCAL-BOUNDS](../plan/tasks/WP2-LOCAL-BOUNDS.md). This audit does not claim a deployed or production-ready runtime. The root master retains its v2.0 text as superseded history; its full original and prior records were moved to the owner's local, untracked archive during hardening.
 
 ## Existing, reusable and incomplete
 
@@ -12,7 +12,7 @@ apps/realtime/src/store.ts uses node:fs, node:crypto and EventEmitter, clones an
 
 The independent ownership.ts coordinator and its tests model leases, fencing and handover; it is not wired into the running app. It is not needed in the selected per-room DO target as the ownership mechanism. Keep it and the existing infrastructure, scripts and migrations until the new runtime passes and the owner separately approves deletion. Model tests can inform failure scenarios but do not prove Cloudflare correctness.
 
-Superseded by Cloudflare architecture v3.0: infra/ and its service definitions, db/migrations/001_initial.sql, scripts/setup-aws.ps1, scripts/aws-mcp-profile.ps1 and the related platform-specific scripts and tests. They are retained unchanged; their existence in the repository or dependencies is not an instruction to run or deploy them. R2 has not been activated.
+Superseded by Cloudflare architecture v3.0: the AWS CDK infrastructure, the initial SQL migration, scripts/setup-aws.ps1 and the related platform-specific scripts. The historical infrastructure and archive were moved to the owner's local, untracked archive during hardening; scripts/setup-aws.ps1 remains for reference. The AWS MCP profile helper and its Windows-only test were removed with owner approval. Their existence is not an instruction to run or deploy them. R2 has not been activated.
 
 ## Reversal map for v3.0 drafting
 

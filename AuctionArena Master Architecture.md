@@ -49,13 +49,13 @@
 5. Decide and implement a permitted cross-room index, room discovery, archive, tombstones, deletion and export. A room-local SQLite database cannot itself answer global queries. R2 remains optional and off.
 6. Establish limits and cost assumptions against official current Cloudflare documentation, test the Free plan and required abuse protections, and measure multi-room load at 100, 500 and 1,000 users only within separately approved constraints. Human accessibility, real Clerk challenge/deletion/webhook flows, monitoring, rollback and release approvals remain open.
 
-Work packages A–F and the gate before package B are recorded in [the transition plan](docs/plan/CLOUDFLARE-TRANSITION.md). The [source audit](docs/architecture/CLOUDFLARE-AUDIT.md) contains observed implementation boundaries. The full original v2 document is also preserved in [the historical archive](docs/archive/aws-v2/AuctionArena%20Master%20Architecture.md). The following v2 text is historical only; do not use its infrastructure instructions as the current target.
+Work packages A–F and the gate before package B are recorded in [the transition plan](docs/plan/CLOUDFLARE-TRANSITION.md). The [source audit](docs/architecture/CLOUDFLARE-AUDIT.md) contains observed implementation boundaries. The full original v2 document was moved to the owner's local, untracked archive during hardening. The following v2 text is historical only; do not use its infrastructure instructions as the current target.
 
 ---
 
 # SUPERSEDED by the Cloudflare restoration above
 
-This v2.0 document is historical, not the active target. Cloudflare v3.0 is pending owner review. See PROJECT_STATUS.md. The retained original is archived in docs/archive/aws-v2/.
+This v2.0 document is historical, not the active target. Cloudflare v3.0 is pending owner review. See PROJECT_STATUS.md. The retained original was moved to the owner's local, untracked archive during hardening.
 
 # AuctionArena Master Architecture
 
