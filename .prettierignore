@@ -1,0 +1,9 @@
+_internal
+docs/reports/evidence
+**/node_modules
+**/dist
+**/.wrangler
+**/.data
+**/test-results
+**/*-snapshots
+packages/catalog/src/data

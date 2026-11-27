@@ -1,0 +1,39 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    env:
+      AA_EVIDENCE_DIR: _internal/ci-browser
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:local
+      - run: npm run build
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+      - run: npm run check:deploy
+      - run: npm run check:staging -- --config-only
+      - run: npx playwright install chrome
+      - run: npm run test:e2e -- --trace off
+      - run: npm run test:a11y -- --trace off
+        if: success() || failure()
+        env:
+          AA_EVIDENCE_DIR: _internal/ci-a11y
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: accessibility-findings
+          path: _internal/ci-*/**/*axe.json
+          if-no-files-found: ignore
