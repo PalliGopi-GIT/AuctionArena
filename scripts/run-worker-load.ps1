@@ -1,6 +1,6 @@
 param(
-  [string]$WranglerBin = 'C:\Users\palli\AppData\Local\Temp\opencode\wrangler-runtime\node_modules\.bin\wrangler.cmd',
-  [string]$RuntimeDir = 'C:\Users\palli\AppData\Local\Temp\opencode\worker-runtime',
+  [string]$WranglerBin = (Join-Path $env:TEMP 'opencode\wrangler-runtime\node_modules\.bin\wrangler.cmd'),
+  [string]$RuntimeDir = (Join-Path $env:TEMP 'opencode\worker-runtime'),
   [int[]]$Levels = @(100, 250, 500, 1000),
   [int]$DurationMs = 40000,
   [int]$Bids = 8,

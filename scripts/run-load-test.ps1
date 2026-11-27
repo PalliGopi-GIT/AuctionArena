@@ -14,8 +14,8 @@ param(
   [ValidateRange(1024,65536)][int]$FreeMemoryFloorMiB = 1536,
   [int]$BasePort = 8801,
   [string]$EvidenceDir = 'docs/reports/evidence/AUCTIONARENA-LOAD-TEST',
-  [string]$RuntimeDir = 'C:\Users\palli\AppData\Local\Temp\opencode\auctionarena-load-runtime',
-  [string]$WranglerBin = 'C:\Users\palli\AppData\Local\Temp\opencode\wrangler-runtime\node_modules\.bin\wrangler.cmd'
+  [string]$RuntimeDir = (Join-Path $env:TEMP 'opencode\auctionarena-load-runtime'),
+  [string]$WranglerBin = (Join-Path $env:TEMP 'opencode\wrangler-runtime\node_modules\.bin\wrangler.cmd')
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
