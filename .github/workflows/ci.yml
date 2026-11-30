@@ -50,7 +50,7 @@ jobs:
           }
           New-Item -ItemType Directory -Force _internal | Out-Null
           ConvertTo-Json -InputObject @($summary) | Set-Content _internal/failed-cases.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: verification-findings
