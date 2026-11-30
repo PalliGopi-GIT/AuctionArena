@@ -21,9 +21,9 @@ describe('normal development startup selects the real Clerk mode', () => {
 
   it('the explicit test launcher clears Clerk keys so it cannot inherit real sign-in', () => {
     const devLocal = read('scripts/dev.mjs');
-    expect(devLocal).toContain("VITE_CLERK_PUBLISHABLE_KEY:''");
-    expect(devLocal).toContain("LOCAL_DEV_AUTH:'true'");
-    expect(devLocal).toContain("CLERK_SECRET_KEY:''");
+    expect(devLocal).toMatch(/VITE_CLERK_PUBLISHABLE_KEY:\s*''/);
+    expect(devLocal).toMatch(/LOCAL_DEV_AUTH:\s*'true'/);
+    expect(devLocal).toMatch(/CLERK_SECRET_KEY:\s*''/);
   });
 
   it('the Clerk launcher disables local profiles and derives the issuer from the key', () => {
@@ -46,8 +46,8 @@ describe('normal development startup selects the real Clerk mode', () => {
   it('a production build without a Clerk key shows a configuration error, not local identities', () => {
     const main = read('apps/web/src/main.tsx');
     // Clerk mode is chosen by the publishable key; local identities are the non-production fallback only.
-    expect(main).toContain('clerkKey?<ClerkProvider');
-    expect(main).toContain('import.meta.env.PROD');
+    expect(main).toMatch(/clerkKey\s*\?\s*\(?\s*<ClerkProvider\s+publishableKey=\{clerkKey\}/);
+    expect(main).toMatch(/:\s*import\.meta\.env\.PROD\s*\?\s*\(?\s*<main[^>]+role=\"alert\"/);
     expect(main).toContain('Clerk is not configured for this build.');
   });
 });
