@@ -93,16 +93,14 @@ export function createRoom(code: string, user: User, settings: Settings, now: nu
     settings,
     bidRule: 'tiered-v1',
     members: [{ ...user, connected: true, ready: false, lastSeen: now }],
-    teams: teamNames
-      .slice(0, settings.teamCount)
-      .map((name, i) => ({
-        id: `t${i + 1}`,
-        name,
-        color: teamColors[i]!,
-        ownerId: null,
-        budget: settings.budget,
-        squad: [],
-      })),
+    teams: teamNames.slice(0, settings.teamCount).map((name, i) => ({
+      id: `t${i + 1}`,
+      name,
+      color: teamColors[i]!,
+      ownerId: null,
+      budget: settings.budget,
+      squad: [],
+    })),
     players: initialPlayers(settings),
     currentPlayerIndex: -1,
     currentBid: 0,
@@ -372,16 +370,14 @@ export function applyAction(original: Room, userId: string, action: Action, now:
         'A claimed team would be removed. Ask its owner to change teams first.',
       );
       const before = room.settings;
-      room.teams = teamNames
-        .slice(0, next.teamCount)
-        .map((name, i) => ({
-          id: 't' + (i + 1),
-          name,
-          color: teamColors[i]!,
-          ownerId: room.teams[i]?.ownerId ?? null,
-          budget: next.budget,
-          squad: [],
-        }));
+      room.teams = teamNames.slice(0, next.teamCount).map((name, i) => ({
+        id: 't' + (i + 1),
+        name,
+        color: teamColors[i]!,
+        ownerId: room.teams[i]?.ownerId ?? null,
+        budget: next.budget,
+        squad: [],
+      }));
       room.settings = next;
       room.name = next.name;
       for (const participant of room.members) participant.ready = false;
