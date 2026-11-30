@@ -62,8 +62,10 @@ test('does not offer deletion while the auction is active', async ({ page }) => 
 test('does not offer deletion to a non-host member', async ({ page, browser }, testInfo) => {
   const { code, invite } = await create(page);
   const guestContext = await browser.newContext({
-    baseURL: 'http://127.0.0.1:5273', viewport: testInfo.project.use.viewport,
-    isMobile: !!testInfo.project.use.isMobile, hasTouch: !!testInfo.project.use.hasTouch,
+    baseURL: 'http://127.0.0.1:5273',
+    viewport: testInfo.project.use.viewport,
+    isMobile: !!testInfo.project.use.isMobile,
+    hasTouch: !!testInfo.project.use.hasTouch,
   });
   try {
     const guest = await guestContext.newPage();
@@ -76,5 +78,7 @@ test('does not offer deletion to a non-host member', async ({ page, browser }, t
     const guestCard = guest.locator('.room-list-card').filter({ hasText: code });
     await expect(guestCard).toHaveCount(1);
     await expect(guestCard.getByRole('button', { name: 'Delete auction' })).toHaveCount(0);
-  } finally { await guestContext.close(); }
+  } finally {
+    await guestContext.close();
+  }
 });

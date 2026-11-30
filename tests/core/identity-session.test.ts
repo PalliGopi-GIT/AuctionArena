@@ -24,22 +24,50 @@ describe('private room state across identity changes', () => {
     expect(canViewRoom(listing, undefined)).toBe(false);
     expect(canViewRoom({ ...listing, blockedUserIds: ['user_a'] }, 'user_a')).toBe(false);
     const rooms = [listing, { ...listing, code: 'BLOCKED', blockedUserIds: ['user_a'] }];
-    expect(rooms.filter(room => canViewRoom(room, 'user_a')).map(room => room.code)).toEqual(['LISTED']);
+    expect(rooms.filter((room) => canViewRoom(room, 'user_a')).map((room) => room.code)).toEqual(['LISTED']);
   });
   it('removes all old invitation credentials without deleting unrelated tab state', () => {
-    const values = new Map([['invite-ONE', 'private-a'], ['theme', 'dark'], ['invite-TWO', 'private-b'], ['draft', 'text']]);
-    const storage = { get length() { return values.size; }, key: (index: number) => [...values.keys()][index] ?? null, removeItem: (key: string) => { values.delete(key); } };
+    const values = new Map([
+      ['invite-ONE', 'private-a'],
+      ['theme', 'dark'],
+      ['invite-TWO', 'private-b'],
+      ['draft', 'text'],
+    ]);
+    const storage = {
+      get length() {
+        return values.size;
+      },
+      key: (index: number) => [...values.keys()][index] ?? null,
+      removeItem: (key: string) => {
+        values.delete(key);
+      },
+    };
     clearInvitationCache(storage);
-    expect([...values.entries()]).toEqual([['theme', 'dark'], ['draft', 'text']]);
+    expect([...values.entries()]).toEqual([
+      ['theme', 'dark'],
+      ['draft', 'text'],
+    ]);
     clearInvitationCache(storage);
     expect(values.size).toBe(2);
   });
   it('remembers identity across a reload and clears invitations on signed-out remount', () => {
     const values = new Map<string, string>();
-    const storage = { get length() { return values.size; }, key: (i: number) => [...values.keys()][i] ?? null,
-      getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } };
+    const storage = {
+      get length() {
+        return values.size;
+      },
+      key: (i: number) => [...values.keys()][i] ?? null,
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+      removeItem: (key: string) => {
+        values.delete(key);
+      },
+    };
     expect(syncIdentitySession(storage, 'user_a')).toBe(false);
-    values.set('invite-PRIVATE', 'secret'); values.set('theme', 'dark');
+    values.set('invite-PRIVATE', 'secret');
+    values.set('theme', 'dark');
     expect(syncIdentitySession(storage, 'user_a')).toBe(false);
     expect(values.has('invite-PRIVATE')).toBe(true);
     expect(syncIdentitySession(storage, undefined)).toBe(true);

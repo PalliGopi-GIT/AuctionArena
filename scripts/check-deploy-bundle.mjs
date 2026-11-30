@@ -12,13 +12,18 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const expected = process.env.VITE_CLERK_PUBLISHABLE_KEY?.trim() || '';
-const fail = message => { console.error(`\n  deploy blocked: ${message}\n`); process.exit(1); };
-const pass = message => console.log(`  ok  ${message}`);
+const fail = (message) => {
+  console.error(`\n  deploy blocked: ${message}\n`);
+  process.exit(1);
+};
+const pass = (message) => console.log(`  ok  ${message}`);
 
 const assets = join('dist', 'assets');
 if (!existsSync(assets)) fail('dist/assets is missing. Run `npm run build` first.');
 
-const js = readdirSync(assets).filter(name => name.endsWith('.js') && statSync(join(assets, name)).isFile());
+const js = readdirSync(assets).filter(
+  (name) => name.endsWith('.js') && statSync(join(assets, name)).isFile(),
+);
 if (!js.length) fail('dist/assets contains no JavaScript bundle.');
 
 let sawClerkKey = false;
@@ -33,8 +38,10 @@ for (const name of js) {
 
 if (sawSecret) fail('the built bundle contains a Clerk secret key. Never inline sk_* in a frontend build.');
 if (!sawClerkKey) {
-  fail('the built bundle has no Clerk publishable key, so sign-in would be unavailable.\n'
-    + '        Rebuild with the key present, e.g. `npm run build` with .env.local loaded,');
+  fail(
+    'the built bundle has no Clerk publishable key, so sign-in would be unavailable.\n' +
+      '        Rebuild with the key present, e.g. `npm run build` with .env.local loaded,',
+  );
 }
 pass('the built bundle embeds a Clerk publishable key');
 pass(`scanned ${js.length} bundle file(s): no Clerk secret key`);

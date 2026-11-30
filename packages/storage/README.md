@@ -19,11 +19,11 @@ adapters and the Cloudflare Durable Object use the same room-runtime code.
 
 ## Adapters
 
-| Adapter | Use |
-| --- | --- |
-| `MemoryRoomStorage` | Tests and ephemeral single-process use. Not durable. |
+| Adapter                                  | Use                                                                    |
+| ---------------------------------------- | ---------------------------------------------------------------------- |
+| `MemoryRoomStorage`                      | Tests and ephemeral single-process use. Not durable.                   |
 | `SqliteRoomStorage` + `NodeSqliteDriver` | Local parity tests on Node 22 `node:sqlite`. Not a production adapter. |
-| Durable Object adapter (package D) | `ctx.storage.transactionSync` plus `ctx.storage.sql.exec`. |
+| Durable Object adapter (package D)       | `ctx.storage.transactionSync` plus `ctx.storage.sql.exec`.             |
 
 ## Durable Object mapping
 
@@ -33,8 +33,10 @@ runtime:
 ```ts
 const driver: SqlDriver = {
   all: (query, ...bindings) => ctx.storage.sql.exec(query, ...bindings).toArray(),
-  run: (query, ...bindings) => { ctx.storage.sql.exec(query, ...bindings).toArray(); },
-  transaction: callback => ctx.storage.transactionSync(callback),
+  run: (query, ...bindings) => {
+    ctx.storage.sql.exec(query, ...bindings).toArray();
+  },
+  transaction: (callback) => ctx.storage.transactionSync(callback),
 };
 ```
 

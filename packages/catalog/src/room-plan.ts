@@ -5,18 +5,27 @@ import { planAuction, summarizeSelection } from './planner';
 import type { Catalog, CatalogPlayer, PlanAdjustment } from './types';
 
 export function toRoomPlayers(players: readonly CatalogPlayer[]): Player[] {
-  return players.map(player => ({
-    id: player.id, name: player.name, country: player.country, role: player.role,
-    basePrice: player.basePrice, overseas: player.overseas, isSample: false,
-    battingStyle: player.battingStyle, bowlingStyle: player.bowlingStyle,
-    tier: player.tier, marquee: player.marquee, image: player.image, imageStatus: player.imageStatus,
+  return players.map((player) => ({
+    id: player.id,
+    name: player.name,
+    country: player.country,
+    role: player.role,
+    basePrice: player.basePrice,
+    overseas: player.overseas,
+    isSample: false,
+    battingStyle: player.battingStyle,
+    bowlingStyle: player.bowlingStyle,
+    tier: player.tier,
+    marquee: player.marquee,
+    image: player.image,
+    imageStatus: player.imageStatus,
     status: 'upcoming' as const,
   }));
 }
 
 export function setBoundaries(sets: readonly { name: string; playerIds: string[] }[]): PlanSetBoundary[] {
   let start = 0;
-  return sets.map(set => {
+  return sets.map((set) => {
     const boundary = { name: set.name, start, count: set.playerIds.length };
     start += set.playerIds.length;
     return boundary;
@@ -32,13 +41,19 @@ export interface ApprovedPlanResult {
 }
 
 /** Reproduce the plan from its seed and commit only IDs and boundaries to the room. */
-export function approvePlan(room: Room, catalog: Catalog, draft: { mode: AuctionMode; seed: string; planVersion: number }, now: number, approvedBy: string): ApprovedPlanResult {
+export function approvePlan(
+  room: Room,
+  catalog: Catalog,
+  draft: { mode: AuctionMode; seed: string; planVersion: number },
+  now: number,
+  approvedBy: string,
+): ApprovedPlanResult {
   const result = planAuction({ catalog, mode: draft.mode, seed: draft.seed, rules: room.settings });
   if (!result.ok) return { ok: false, blockedReason: result.blockedReason, adjustments: result.adjustments };
-  const ordered = result.sets.flatMap(set => set.playerIds);
+  const ordered = result.sets.flatMap((set) => set.playerIds);
   const selectedIds = new Set(result.poolIds);
   // room.players stays in catalog order so snapshots cannot leak the plan order.
-  const pool = catalog.players.filter(player => selectedIds.has(player.id));
+  const pool = catalog.players.filter((player) => selectedIds.has(player.id));
   return {
     ok: true,
     adjustments: result.adjustments,
@@ -58,7 +73,11 @@ export function approvePlan(room: Room, catalog: Catalog, draft: { mode: Auction
 
 export { planSummaryFor };
 
-export interface PreviewSet { name: string; count: number; players: CatalogPlayer[] }
+export interface PreviewSet {
+  name: string;
+  count: number;
+  players: CatalogPlayer[];
+}
 export interface PlanPreview {
   ok: boolean;
   mode: AuctionMode;
@@ -76,17 +95,29 @@ export interface PlanPreview {
 
 function approvedPreview(room: Room, catalog: Catalog): PlanPreview {
   const plan = room.plan!;
-  const byId = new Map(catalog.players.map(player => [player.id, player]));
-  const sets: PreviewSet[] = plan.setBoundaries.map(boundary => {
-    const players = plan.orderedPlayerIds.slice(boundary.start, boundary.start + boundary.count)
-      .map(id => byId.get(id)).filter((player): player is CatalogPlayer => !!player);
+  const byId = new Map(catalog.players.map((player) => [player.id, player]));
+  const sets: PreviewSet[] = plan.setBoundaries.map((boundary) => {
+    const players = plan.orderedPlayerIds
+      .slice(boundary.start, boundary.start + boundary.count)
+      .map((id) => byId.get(id))
+      .filter((player): player is CatalogPlayer => !!player);
     return { name: boundary.name, count: players.length, players };
   });
-  const selected = plan.orderedPlayerIds.map(id => byId.get(id)).filter((player): player is CatalogPlayer => !!player);
+  const selected = plan.orderedPlayerIds
+    .map((id) => byId.get(id))
+    .filter((player): player is CatalogPlayer => !!player);
   return {
-    ok: true, mode: plan.mode, planVersion: plan.planVersion, catalogVersion: plan.catalogVersion,
-    approved: true, approvedAt: plan.approvedAt, approvedBy: plan.approvedBy,
-    adjustments: [], counts: summarizeSelection(selected), sets, poolIds: selected.map(player => player.id),
+    ok: true,
+    mode: plan.mode,
+    planVersion: plan.planVersion,
+    catalogVersion: plan.catalogVersion,
+    approved: true,
+    approvedAt: plan.approvedAt,
+    approvedBy: plan.approvedBy,
+    adjustments: [],
+    counts: summarizeSelection(selected),
+    sets,
+    poolIds: selected.map((player) => player.id),
   };
 }
 
@@ -96,8 +127,10 @@ export function buildPlanPreview(room: Room, catalog: Catalog): PlanPreview {
   const draft = room.planDraft;
   if (!draft) throw new Error('No auction plan has been previewed for this room.');
   const result = planAuction({ catalog, mode: draft.mode, seed: draft.seed, rules: room.settings });
-  const byId = new Map(catalog.players.map(player => [player.id, player]));
-  const selected = result.poolIds.map(id => byId.get(id)).filter((player): player is CatalogPlayer => !!player);
+  const byId = new Map(catalog.players.map((player) => [player.id, player]));
+  const selected = result.poolIds
+    .map((id) => byId.get(id))
+    .filter((player): player is CatalogPlayer => !!player);
   return {
     ok: result.ok,
     mode: draft.mode,
@@ -107,10 +140,10 @@ export function buildPlanPreview(room: Room, catalog: Catalog): PlanPreview {
     ...(result.ok ? {} : { blockedReason: result.blockedReason }),
     adjustments: result.adjustments,
     counts: summarizeSelection(selected),
-    sets: result.sets.map(set => ({
+    sets: result.sets.map((set) => ({
       name: set.name,
       count: set.playerIds.length,
-      players: set.playerIds.map(id => byId.get(id)).filter((player): player is CatalogPlayer => !!player),
+      players: set.playerIds.map((id) => byId.get(id)).filter((player): player is CatalogPlayer => !!player),
     })),
     poolIds: result.poolIds,
   };
@@ -128,30 +161,57 @@ export function planCsv(room: Room, catalog?: Catalog): string {
   if (!plan) {
     if (!catalog || !room.planDraft) throw new Error('Generate and review an auction plan first.');
     const preview = buildPlanPreview(room, catalog);
-    if (!preview.ok) throw new Error(preview.blockedReason ?? 'This pool cannot be planned with the current rules.');
+    if (!preview.ok)
+      throw new Error(preview.blockedReason ?? 'This pool cannot be planned with the current rules.');
     const lines = [header];
     let position = 0;
-    for (const set of preview.sets) for (const player of set.players) {
-      position++;
-      lines.push([
-        position, set.name, player.id, player.name, player.role, player.tier,
-        player.marquee ? 'yes' : 'no', player.basePrice, player.image ?? '',
-      ].map(csvCell).join(','));
-    }
+    for (const set of preview.sets)
+      for (const player of set.players) {
+        position++;
+        lines.push(
+          [
+            position,
+            set.name,
+            player.id,
+            player.name,
+            player.role,
+            player.tier,
+            player.marquee ? 'yes' : 'no',
+            player.basePrice,
+            player.image ?? '',
+          ]
+            .map(csvCell)
+            .join(','),
+        );
+      }
     return lines.join('\n') + '\n';
   }
-  const players = new Map(room.players.map(player => [player.id, player]));
+  const players = new Map(room.players.map((player) => [player.id, player]));
   const lines = [header];
   let setIndex = 0;
   plan.orderedPlayerIds.forEach((id, index) => {
-    while (setIndex < plan.setBoundaries.length - 1 && index >= plan.setBoundaries[setIndex]!.start + plan.setBoundaries[setIndex]!.count) setIndex++;
+    while (
+      setIndex < plan.setBoundaries.length - 1 &&
+      index >= plan.setBoundaries[setIndex]!.start + plan.setBoundaries[setIndex]!.count
+    )
+      setIndex++;
     const boundary = plan.setBoundaries[setIndex];
     const player = players.get(id);
-    lines.push([
-      index + 1, boundary?.name ?? 'Auction', id, player?.name ?? '', player?.role ?? '',
-      player?.tier ?? '', player?.marquee ? 'yes' : 'no', player?.basePrice ?? '',
-      player?.image ?? '',
-    ].map(csvCell).join(','));
+    lines.push(
+      [
+        index + 1,
+        boundary?.name ?? 'Auction',
+        id,
+        player?.name ?? '',
+        player?.role ?? '',
+        player?.tier ?? '',
+        player?.marquee ? 'yes' : 'no',
+        player?.basePrice ?? '',
+        player?.image ?? '',
+      ]
+        .map(csvCell)
+        .join(','),
+    );
   });
   return lines.join('\n') + '\n';
 }

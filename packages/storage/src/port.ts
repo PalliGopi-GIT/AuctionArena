@@ -1,6 +1,9 @@
 import type { StoredRoom } from '../../room-runtime/src/record';
 
-export interface RoomChange<T> { next: StoredRoom | null; result: T }
+export interface RoomChange<T> {
+  next: StoredRoom | null;
+  result: T;
+}
 /**
  * One room per storage instance. Reads and callbacks receive detached values.
  *
@@ -26,18 +29,29 @@ export function assertSynchronousUpdate<T>(update: (current: StoredRoom | null) 
   }
 }
 export function assertSynchronousChange<T>(change: RoomChange<T>): void {
-  if (!change || typeof change !== 'object' || !Object.prototype.hasOwnProperty.call(change, 'next') ||
-      change.next === undefined || typeof (change as any).then === 'function' ||
-      typeof (change.next as any)?.then === 'function' || typeof (change.result as any)?.then === 'function') {
+  if (
+    !change ||
+    typeof change !== 'object' ||
+    !Object.prototype.hasOwnProperty.call(change, 'next') ||
+    change.next === undefined ||
+    typeof (change as any).then === 'function' ||
+    typeof (change.next as any)?.then === 'function' ||
+    typeof (change.result as any)?.then === 'function'
+  ) {
     throw new Error('Room transactions must be synchronous.');
   }
 }
 /** A per-room instance may not change identity or move its version backwards. */
-export function assertRoomTransition(previous: { room: Pick<StoredRoom['room'], 'code' | 'version'> } | null, next: StoredRoom | null): void {
+export function assertRoomTransition(
+  previous: { room: Pick<StoredRoom['room'], 'code' | 'version'> } | null,
+  next: StoredRoom | null,
+): void {
   if (!next) return;
-  if (!next.room || typeof next.room.code !== 'string' || !next.room.code) throw new Error('Invalid room state.');
+  if (!next.room || typeof next.room.code !== 'string' || !next.room.code)
+    throw new Error('Invalid room state.');
   if (previous) {
-    if (next.room.code !== previous.room.code) throw new Error('Room identity changed within its storage instance.');
+    if (next.room.code !== previous.room.code)
+      throw new Error('Room identity changed within its storage instance.');
     if (next.room.version < previous.room.version) throw new Error('Room version moved backwards.');
   }
 }

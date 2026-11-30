@@ -22,7 +22,11 @@ const timer = setInterval(() => {
 let stopping = false;
 function cleanup() {
   clearInterval(timer);
-  try { rmSync(directory, { recursive: true, force: true }); } catch { /* best effort */ }
+  try {
+    rmSync(directory, { recursive: true, force: true });
+  } catch {
+    /* best effort */
+  }
 }
 function stop() {
   if (stopping) return;
@@ -33,7 +37,9 @@ function stop() {
 process.on('exit', cleanup);
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
-process.on('message', message => { if (message === 'shutdown') stop(); });
+process.on('message', (message) => {
+  if (message === 'shutdown') stop();
+});
 process.on('disconnect', stop);
 
 await import('../apps/api/src/index.ts');

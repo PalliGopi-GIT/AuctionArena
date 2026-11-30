@@ -13,7 +13,14 @@ const host: User = { id: 'user_host', name: 'Host' };
 const guest: User = { id: 'user_guest', name: 'Guest' };
 const outsider: User = { id: 'user_outsider', name: 'Outsider' };
 const now = 1_800_000_000_000;
-const settings: Settings = settingsSchema.parse({ teamCount: 2, minSquad: 1, maxSquad: 2, budget: 1000, timerSeconds: 10, resultSeconds: 2 });
+const settings: Settings = settingsSchema.parse({
+  teamCount: 2,
+  minSquad: 1,
+  maxSquad: 2,
+  budget: 1000,
+  timerSeconds: 10,
+  resultSeconds: 2,
+});
 const drivers: NodeSqliteDriver[] = [];
 
 function database(path = ':memory:') {
@@ -39,7 +46,8 @@ function completedRoom(code = 'ABCDEF'): Room {
     [host, { id: 'start', type: 'start' }],
     [guest, { id: 'bid', type: 'bid', playerId: 'p1', amount: 100 }],
     [host, { id: 'end', type: 'end' }],
-  ] satisfies [User, Action][]) room = applyAction(room, user.id, action, now);
+  ] satisfies [User, Action][])
+    room = applyAction(room, user.id, action, now);
   return room;
 }
 afterEach(() => {
@@ -48,16 +56,22 @@ afterEach(() => {
 
 describe('SQLite room directory', () => {
   it('indexes memberships for discovery without exposing host identity in listings', () => {
-    const store = directory(), room = waitingRoom();
+    const store = directory(),
+      room = waitingRoom();
     store.upsertRoom(room, now);
-    expect(store.listRooms(host.id)).toEqual([{ code: 'ABCDEF', name: room.name, status: 'WAITING', role: 'host', memberCount: 2, updatedAt: now }]);
-    expect(store.listRooms(guest.id)).toEqual([{ code: 'ABCDEF', name: room.name, status: 'WAITING', role: 'member', memberCount: 2, updatedAt: now }]);
+    expect(store.listRooms(host.id)).toEqual([
+      { code: 'ABCDEF', name: room.name, status: 'WAITING', role: 'host', memberCount: 2, updatedAt: now },
+    ]);
+    expect(store.listRooms(guest.id)).toEqual([
+      { code: 'ABCDEF', name: room.name, status: 'WAITING', role: 'member', memberCount: 2, updatedAt: now },
+    ]);
     expect(store.listRooms(outsider.id)).toEqual([]);
     expect(JSON.stringify(store.listRooms(guest.id))).not.toContain(host.id);
   });
 
   it('drops stale projections and removes a room only at or beyond its indexed version', () => {
-    const store = directory(), room = waitingRoom();
+    const store = directory(),
+      room = waitingRoom();
     const latest = { ...room, version: 5, name: 'Latest name' };
     store.upsertRoom(latest, now);
     store.upsertRoom({ ...room, version: 4, name: 'Stale name' }, now + 1000);
@@ -69,7 +83,8 @@ describe('SQLite room directory', () => {
   });
 
   it('excludes blocked members and keeps the room visible to everyone else', () => {
-    const store = directory(), room = waitingRoom();
+    const store = directory(),
+      room = waitingRoom();
     room.blockedUserIds = [guest.id];
     store.upsertRoom(room, now);
     expect(store.listRooms(guest.id)).toEqual([]);
@@ -77,7 +92,9 @@ describe('SQLite room directory', () => {
   });
 
   it('reconciles changed memberships without rewriting stable entries on each version', () => {
-    const driver = database(), store = new SqliteRoomDirectory(driver), room = waitingRoom();
+    const driver = database(),
+      store = new SqliteRoomDirectory(driver),
+      room = waitingRoom();
     store.upsertRoom(room, now);
     driver.run('CREATE TABLE membership_writes (kind TEXT)');
     for (const kind of ['INSERT', 'UPDATE', 'DELETE']) {
@@ -90,17 +107,30 @@ describe('SQLite room directory', () => {
     expect(driver.all('SELECT kind FROM membership_writes')).toEqual([{ kind: 'DELETE' }]);
     expect(store.listRooms(guest.id)).toEqual([]);
     expect(store.listRooms(host.id)[0]).toMatchObject({ memberCount: 1, updatedAt: now + 2 });
-    expect(driver.all('SELECT user_id FROM dir_participants WHERE code=? AND user_id=?', room.code, guest.id)).toHaveLength(1);
+    expect(
+      driver.all('SELECT user_id FROM dir_participants WHERE code=? AND user_id=?', room.code, guest.id),
+    ).toHaveLength(1);
   });
 
   it('archives a completed room once, immutably, and exposes it only to participants', () => {
-    const store = directory(), room = completedRoom();
+    const store = directory(),
+      room = completedRoom();
     expect(room.status).toBe('COMPLETED');
     store.upsertRoom(room, now);
     const first = store.archives(host.id);
     expect(first).toHaveLength(1);
-    expect(first[0]).toMatchObject({ id: `ABCDEF:${room.version}`, code: 'ABCDEF', completedVersion: room.version, participantCount: 2 });
-    expect(first[0]!.results.find(result => result.playerId === 'p1')).toMatchObject({ status: 'sold', teamId: 't2', teamName: room.teams[1]!.name, price: 100 });
+    expect(first[0]).toMatchObject({
+      id: `ABCDEF:${room.version}`,
+      code: 'ABCDEF',
+      completedVersion: room.version,
+      participantCount: 2,
+    });
+    expect(first[0]!.results.find((result) => result.playerId === 'p1')).toMatchObject({
+      status: 'sold',
+      teamId: 't2',
+      teamName: room.teams[1]!.name,
+      price: 100,
+    });
     const payload = JSON.stringify(first);
     expect(payload).not.toContain(host.id);
     expect(payload).not.toContain(guest.id);
@@ -115,7 +145,8 @@ describe('SQLite room directory', () => {
   });
 
   it('exports profile, listings and archives without other participants identities', () => {
-    const store = directory(), room = completedRoom();
+    const store = directory(),
+      room = completedRoom();
     store.upsertRoom(room, now);
     const exported = store.exportUser(host, now + 1000);
     expect(exported).toMatchObject({ user: host, exportedAt: now + 1000 });
@@ -127,11 +158,12 @@ describe('SQLite room directory', () => {
   });
 
   it('queues deletion, denies access immediately and completes idempotently', () => {
-    const store = directory(), room = completedRoom();
+    const store = directory(),
+      room = completedRoom();
     store.upsertRoom(room, now);
     const job = store.requestDeletion(guest.id, now + 1000);
     expect(job).toMatchObject({ userId: guest.id, providerDeleted: false, completedAt: null, attempts: 0 });
-    expect(job.rooms.map(item => item.code)).toEqual(['ABCDEF']);
+    expect(job.rooms.map((item) => item.code)).toEqual(['ABCDEF']);
     expect(store.isDeleted(guest.id)).toBe(true);
     expect(store.listRooms(guest.id)).toEqual([]);
     expect(() => store.exportUser(guest, now + 1000)).toThrowError(DirectoryError);
@@ -147,7 +179,9 @@ describe('SQLite room directory', () => {
   });
 
   it('does not let a delayed room snapshot re-add a deleted member', () => {
-    const driver = database(), store = new SqliteRoomDirectory(driver), room = completedRoom();
+    const driver = database(),
+      store = new SqliteRoomDirectory(driver),
+      room = completedRoom();
     store.upsertRoom(room, now);
     store.requestDeletion(guest.id, now + 1000);
     store.completeDeletion(guest.id, now + 2000);
@@ -157,13 +191,18 @@ describe('SQLite room directory', () => {
   });
 
   it('finds rooms for deletion after a member left but history still names them', () => {
-    const store = directory(), room = completedRoom();
+    const store = directory(),
+      room = completedRoom();
     store.upsertRoom(room, now);
-    const left = { ...room, version: room.version + 1, members: room.members.filter(member => member.id !== guest.id) };
+    const left = {
+      ...room,
+      version: room.version + 1,
+      members: room.members.filter((member) => member.id !== guest.id),
+    };
     store.upsertRoom(left, now + 1000);
     expect(store.listRooms(guest.id)).toEqual([]);
     const job = store.requestDeletion(guest.id, now + 2000);
-    expect(job.rooms.map(item => item.code)).toEqual(['ABCDEF']);
+    expect(job.rooms.map((item) => item.code)).toEqual(['ABCDEF']);
     expect(job.rooms[0]!.role).toBe('member');
   });
 
@@ -187,11 +226,15 @@ describe('SQLite room directory', () => {
       expect(second.deletionJob(host.id)?.completedAt).toBe(now + 2000);
       expect(second.listRooms(host.id)).toEqual([]);
       secondDriver.close();
-    } finally { rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('permanently deletes a room, its archive and participant indexes idempotently', () => {
-    const driver = database(), store = new SqliteRoomDirectory(driver), room = completedRoom();
+    const driver = database(),
+      store = new SqliteRoomDirectory(driver),
+      room = completedRoom();
     store.upsertRoom(room, now);
     expect(store.listRooms(host.id)).toHaveLength(1);
     expect(store.archives(guest.id)).toHaveLength(1);
@@ -211,7 +254,8 @@ describe('SQLite room directory', () => {
   });
 
   it('ignores delayed snapshots for a deleted room but allows a newer room to reuse its code', () => {
-    const store = directory(), room = completedRoom();
+    const store = directory(),
+      room = completedRoom();
     store.upsertRoom(room, now);
     store.deleteRoom('ABCDEF', now + 1000);
 

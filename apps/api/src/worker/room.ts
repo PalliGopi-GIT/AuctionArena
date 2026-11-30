@@ -12,14 +12,27 @@ export function normalizeRoomCode(value: string | undefined | null): string | nu
 export function roomStub(env: WorkerEnv, code: string): DurableObjectStubLike {
   return env.ROOM.get(env.ROOM.idFromName(code));
 }
-const INTERNAL_HEADERS = ['authorization', 'cookie', 'x-auction-subject', 'x-auction-user-id',
-  'x-auction-user-name', 'x-auction-room-code', 'x-auction-request-id', 'x-auction-operation',
-  'x-auction-local-forward-at'];
+const INTERNAL_HEADERS = [
+  'authorization',
+  'cookie',
+  'x-auction-subject',
+  'x-auction-user-id',
+  'x-auction-user-name',
+  'x-auction-room-code',
+  'x-auction-request-id',
+  'x-auction-operation',
+  'x-auction-local-forward-at',
+];
 /**
  * Headers are trusted only because a room object is reachable through this
  * Worker binding. Client-supplied copies are removed before forwarding.
  */
-export function internalHeaders(request: Request, user: User | null, code: string, requestId: string): Headers {
+export function internalHeaders(
+  request: Request,
+  user: User | null,
+  code: string,
+  requestId: string,
+): Headers {
   const headers = new Headers(request.headers);
   for (const name of INTERNAL_HEADERS) headers.delete(name);
   headers.set('X-Auction-Room-Code', code);
@@ -30,7 +43,12 @@ export function internalHeaders(request: Request, user: User | null, code: strin
   }
   return headers;
 }
-export async function forwardToRoom(stub: DurableObjectStubLike, request: Request, headers: Headers, body?: string): Promise<Response> {
+export async function forwardToRoom(
+  stub: DurableObjectStubLike,
+  request: Request,
+  headers: Headers,
+  body?: string,
+): Promise<Response> {
   const init: RequestInit & { duplex?: 'half' } = { method: request.method, headers };
   if (body !== undefined) init.body = body;
   else if (request.method !== 'GET' && request.method !== 'HEAD' && request.body) {

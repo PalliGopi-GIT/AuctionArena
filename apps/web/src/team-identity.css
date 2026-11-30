@@ -56,20 +56,41 @@
   text-align: left;
 }
 
-.team-choice .team-crest { grid-area: crest; align-self: center; }
+.team-choice .team-crest {
+  grid-area: crest;
+  align-self: center;
+}
 .team-choice h3 {
   grid-area: name;
   margin: 0;
   font: 650 clamp(13px, 1.05vw, 15px) / 1.2 var(--display, 'Barlow Condensed', sans-serif);
   letter-spacing: 0.01em;
 }
-.team-choice p { grid-area: meta; margin: 0; font-size: 11px; line-height: 1.3; }
-.team-choice .tag { grid-area: action; justify-self: start; padding: 2px 6px; font-size: 8px; }
+.team-choice p {
+  grid-area: meta;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.team-choice .tag {
+  grid-area: action;
+  justify-self: start;
+  padding: 2px 6px;
+  font-size: 8px;
+}
 
 /* --- Live auction / squad headings ------------------------------------ */
-.squad-team-title { display: flex; align-items: center; gap: 10px; }
-.squad-team-title .team-crest { --crest-size: clamp(48px, 4.4vw, 64px); }
-.squad-team-title { font-size: clamp(15px, 1.4vw, 19px); }
+.squad-team-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.squad-team-title .team-crest {
+  --crest-size: clamp(48px, 4.4vw, 64px);
+}
+.squad-team-title {
+  font-size: clamp(15px, 1.4vw, 19px);
+}
 
 /* Compact inline crest where the row already carries the full name. */
 .leading .team-crest,
@@ -78,19 +99,38 @@
   vertical-align: middle;
   margin: 0 8px 0 0;
 }
-.lot-result-copy .lot-winner .team-crest { --crest-size: clamp(44px, 4.4vw, 56px); }
+.lot-result-copy .lot-winner .team-crest {
+  --crest-size: clamp(44px, 4.4vw, 56px);
+}
 
 @media (max-width: 760px) {
-  .team-crest { --crest-size: clamp(52px, 14vw, 68px); }
-  .team-crest--row { --crest-size: clamp(38px, 10vw, 46px); }
-  .team-choice { padding: 10px 12px; column-gap: 10px; }
-  .team-choice h3 { font-size: 13px; }
-  .squad-team-title .team-crest { --crest-size: clamp(44px, 12vw, 56px); }
-  .leading .team-crest, .lot-winner .team-crest { --crest-size: clamp(36px, 10vw, 44px); }
+  .team-crest {
+    --crest-size: clamp(52px, 14vw, 68px);
+  }
+  .team-crest--row {
+    --crest-size: clamp(38px, 10vw, 46px);
+  }
+  .team-choice {
+    padding: 10px 12px;
+    column-gap: 10px;
+  }
+  .team-choice h3 {
+    font-size: 13px;
+  }
+  .squad-team-title .team-crest {
+    --crest-size: clamp(44px, 12vw, 56px);
+  }
+  .leading .team-crest,
+  .lot-winner .team-crest {
+    --crest-size: clamp(36px, 10vw, 44px);
+  }
 }
 
 /* --- Career statistics (collapsed by default) ------------------------- */
-.player-stats { margin-top: 8px; font-size: 11px; }
+.player-stats {
+  margin-top: 8px;
+  font-size: 11px;
+}
 .player-stats > summary {
   cursor: pointer;
   color: #a9b7a4;
@@ -98,7 +138,11 @@
   font-size: 11px;
   letter-spacing: 0.02em;
 }
-.player-stats > summary .tag { margin-left: 6px; padding: 1px 5px; font-size: 7px; }
+.player-stats > summary .tag {
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-size: 7px;
+}
 .player-stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
@@ -109,9 +153,24 @@
   border-radius: 8px;
   background: #101a16;
 }
-.player-stats-grid dt { margin: 0; font-size: 8px; letter-spacing: 0.06em; color: #a9b7a4; text-transform: uppercase; }
-.player-stats-grid dd { margin: 0; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.player-stats-note { margin: 6px 0 0; font-size: 9px; color: #8f9a8c; }
+.player-stats-grid dt {
+  margin: 0;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: #a9b7a4;
+  text-transform: uppercase;
+}
+.player-stats-grid dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.player-stats-note {
+  margin: 6px 0 0;
+  font-size: 9px;
+  color: #8f9a8c;
+}
 
 /* --- Live lot: always-visible career stats beside the photograph ---------- */
 /* Only this block styles the live card. `.live-player-layout` and `.player-art`
@@ -154,13 +213,19 @@
   border: 0;
   background: none;
 }
-.player-stats--live .player-stats-grid dt { font-size: 8px; color: #9fb3a1; }
+.player-stats--live .player-stats-grid dt {
+  font-size: 8px;
+  color: #9fb3a1;
+}
 .player-stats--live .player-stats-grid dd {
   font-size: clamp(14px, 1.4vw, 17px);
   font-weight: 700;
   color: #f2f7ec;
 }
-.player-stats--live .player-stats-note { margin: 8px 0 0; font-size: 8px; }
+.player-stats--live .player-stats-note {
+  margin: 8px 0 0;
+  font-size: 8px;
+}
 
 @media (max-width: 760px) {
   /* Compact enough that the photograph stays the primary element and the
@@ -171,14 +236,28 @@
     border-left-width: 2px;
     border-radius: 6px;
   }
-  .player-stats--live .player-stats-heading { margin-bottom: 5px; font-size: 8px; }
-  .player-stats--live .player-stats-heading .tag { padding: 0 4px; font-size: 7px; }
+  .player-stats--live .player-stats-heading {
+    margin-bottom: 5px;
+    font-size: 8px;
+  }
+  .player-stats--live .player-stats-heading .tag {
+    padding: 0 4px;
+    font-size: 7px;
+  }
   /* Three balanced columns keep every figure visible with no overflow. */
   .player-stats--live .player-stats-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px 6px;
   }
-  .player-stats--live .player-stats-grid dt { font-size: 7px; letter-spacing: 0.02em; }
-  .player-stats--live .player-stats-grid dd { font-size: 12px; line-height: 1.15; }
-  .player-stats--live .player-stats-note { display: none; }
+  .player-stats--live .player-stats-grid dt {
+    font-size: 7px;
+    letter-spacing: 0.02em;
+  }
+  .player-stats--live .player-stats-grid dd {
+    font-size: 12px;
+    line-height: 1.15;
+  }
+  .player-stats--live .player-stats-note {
+    display: none;
+  }
 }

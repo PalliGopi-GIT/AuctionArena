@@ -17,10 +17,15 @@ export async function retainedRoom(page: Page, project: string) {
   return { code: String(fixture.code), invite: String(fixture.invite) };
 }
 
-export async function create(page: Page, options: {
-  mode?: 'quick' | 'standard' | 'mega'; teams?: number; timer?: number;
-  spectators?: boolean;
-} = {}) {
+export async function create(
+  page: Page,
+  options: {
+    mode?: 'quick' | 'standard' | 'mega';
+    teams?: number;
+    timer?: number;
+    spectators?: boolean;
+  } = {},
+) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Create an auction', exact: true }).click();
   await login(page, 'E2E Host');
@@ -29,7 +34,10 @@ export async function create(page: Page, options: {
   await page.getByLabel('Room name', { exact: true }).fill('Browser auction');
   if (options.mode) {
     const label = options.mode[0].toUpperCase() + options.mode.slice(1);
-    await page.locator('.mode-picker').getByRole('button', { name: new RegExp(label) }).click();
+    await page
+      .locator('.mode-picker')
+      .getByRole('button', { name: new RegExp(label) })
+      .click();
   }
   await page.getByLabel('Number of teams').fill(String(options.teams ?? 2));
   await page.getByLabel('Allow invited spectators after start').setChecked(options.spectators ?? true);
@@ -39,7 +47,7 @@ export async function create(page: Page, options: {
   await page.getByRole('button', { name: 'Create private auction' }).click();
   await expect(page.getByRole('heading', { name: 'Browser auction' })).toBeVisible();
   const code = new URL(page.url()).searchParams.get('room')!;
-  const invite = await page.evaluate(code => sessionStorage.getItem('invite-' + code), code);
+  const invite = await page.evaluate((code) => sessionStorage.getItem('invite-' + code), code);
   expect(invite).toBeTruthy();
   return { code, invite: invite! };
 }
@@ -62,8 +70,10 @@ export async function join(page: Page, code: string, invite: string, name = 'E2E
 }
 
 export async function readRoom(page: Page, code: string) {
-  return page.evaluate(async code => {
-    const response = await fetch('/api/rooms/' + code, { headers: { Authorization: 'Bearer ' + localStorage.getItem('aa-token') } });
+  return page.evaluate(async (code) => {
+    const response = await fetch('/api/rooms/' + code, {
+      headers: { Authorization: 'Bearer ' + localStorage.getItem('aa-token') },
+    });
     return { status: response.status, body: await response.json() };
   }, code);
 }
@@ -75,5 +85,8 @@ export function money(lakhs: number) {
 /** New rooms start a seeded catalog plan, so the first lot varies. */
 export async function currentLot(page: Page, code: string) {
   const room = (await readRoom(page, code)).body.room;
-  return { room, lot: room.players[room.currentPlayerIndex] as { id: string; name: string; basePrice: number } };
+  return {
+    room,
+    lot: room.players[room.currentPlayerIndex] as { id: string; name: string; basePrice: number },
+  };
 }

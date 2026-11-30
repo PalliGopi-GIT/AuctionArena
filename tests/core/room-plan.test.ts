@@ -30,24 +30,42 @@ async function fixture(options: { path?: string; now?: () => number; autoAdvance
   const now = options.now ?? (() => 100000);
   const store = new LocalRoomStore(options.path ?? null, now);
   const { app } = createApp(store, { localDevAuth: true });
-  const hostSession = store.session(host.name), guestSession = store.session(guest.name);
-  const hostUser = hostSession.user, guestUser = guestSession.user;
-  const hostToken = hostSession.token, guestToken = guestSession.token;
+  const hostSession = store.session(host.name),
+    guestSession = store.session(guest.name);
+  const hostUser = hostSession.user,
+    guestUser = guestSession.user;
+  const hostToken = hostSession.token,
+    guestToken = guestSession.token;
   // Explicitly isolated legacy fixture: plan previews may use either mode, which
   // a fixed-mode HTTP room no longer allows, so it is created through the store.
-  const legacySettings = settingsSchema.parse({ teamCount: 4, minSquad: 2, maxSquad: 8, maxOverseas: 4, autoAdvance: options.autoAdvance ?? false });
+  const legacySettings = settingsSchema.parse({
+    teamCount: 4,
+    minSquad: 2,
+    maxSquad: 8,
+    maxOverseas: 4,
+    autoAdvance: options.autoAdvance ?? false,
+  });
   const legacy = store.create(hostUser, legacySettings);
-  const room = legacy.room, inviteToken = legacy.inviteToken;
+  const room = legacy.room,
+    inviteToken = legacy.inviteToken;
   store.join(room.code, guestUser, inviteToken);
-  for (const [token, teamId] of [[hostToken, 't1'], [guestToken, 't2']] as const) {
+  for (const [token, teamId] of [
+    [hostToken, 't1'],
+    [guestToken, 't2'],
+  ] as const) {
     const response = await app.request(`/api/rooms/${room.code}/actions`, {
-      method: 'POST', headers: auth(token), body: JSON.stringify({ id: `claim-${teamId}`, type: 'claim', teamId }),
+      method: 'POST',
+      headers: auth(token),
+      body: JSON.stringify({ id: `claim-${teamId}`, type: 'claim', teamId }),
     });
     expect(response.status).toBe(200);
   }
-  const action = (user: User, token: string, body: Record<string, unknown>) => app.request(`/api/rooms/${room.code}/actions`, {
-    method: 'POST', headers: auth(token), body: JSON.stringify(body),
-  });
+  const action = (user: User, token: string, body: Record<string, unknown>) =>
+    app.request(`/api/rooms/${room.code}/actions`, {
+      method: 'POST',
+      headers: auth(token),
+      body: JSON.stringify(body),
+    });
   return { app, store, code: room.code, hostToken, guestToken, hostUser, guestUser, now, action };
 }
 
@@ -59,7 +77,7 @@ describe('WP-H room plan persistence and host-only access', () => {
     const send = async (body: Record<string, unknown>) => {
       const response = await f.action(f.hostUser, f.hostToken, body);
       expect(response.status).toBe(200);
-      return (await response.json() as { room: Room }).room;
+      return ((await response.json()) as { room: Room }).room;
     };
     await send({ type: 'plan-preview', mode: 'quick', id: 'skip-preview' });
     let state = await send({ type: 'plan-approve', planVersion: 1, id: 'skip-approve' });
@@ -83,20 +101,25 @@ describe('WP-H room plan persistence and host-only access', () => {
     const get = () => recovered.request('/api/rooms/' + f.code, { headers: auth(f.hostToken) });
     expect(await (await get()).json()).toMatchObject({ room: { recallSummary: { status: 'offered' } } });
     const response = await recovered.request('/api/rooms/' + f.code + '/actions', {
-      method: 'POST', headers: auth(f.hostToken),
+      method: 'POST',
+      headers: auth(f.hostToken),
       body: JSON.stringify({ type: 'next', id: 'skip-finish' }),
     });
     expect(response.status).toBe(200);
-    const final = (await response.json() as { room: Room }).room;
+    const final = ((await response.json()) as { room: Room }).room;
     expect(final).toMatchObject({ status: 'COMPLETED', completion_reason: 'POOL_EXHAUSTED' });
-    expect(final.players.every(player => player.status === 'unsold')).toBe(true);
+    expect(final.players.every((player) => player.status === 'unsold')).toBe(true);
     expect(final.recallSummary).toBeUndefined();
   }, 60_000);
   it('injects the seed on the server and never exposes it to participants', async () => {
     const f = await fixture();
-    const preview = await f.action(host, f.hostToken, { id: 'plan-1', type: 'plan-preview', mode: 'standard' });
+    const preview = await f.action(host, f.hostToken, {
+      id: 'plan-1',
+      type: 'plan-preview',
+      mode: 'standard',
+    });
     expect(preview.status).toBe(200);
-    const body = await preview.json() as { room: Room };
+    const body = (await preview.json()) as { room: Room };
     expect(body.room.planSummary).toBeUndefined();
     const stored = f.store.get(f.code, f.hostUser);
     expect(stored.planDraft).toMatchObject({ mode: 'standard', planVersion: 1 });
@@ -104,17 +127,27 @@ describe('WP-H room plan persistence and host-only access', () => {
     expect(JSON.stringify(body.room)).not.toContain(stored.planDraft!.seed);
     expect(JSON.stringify(body.room)).not.toContain('orderedPlayerIds');
 
-    const participant = await f.action(guest, f.guestToken, { id: 'plan-guest', type: 'plan-preview', mode: 'standard' });
+    const participant = await f.action(guest, f.guestToken, {
+      id: 'plan-guest',
+      type: 'plan-preview',
+      mode: 'standard',
+    });
     expect(participant.status).toBe(400);
     expect(await participant.json()).toMatchObject({ code: 'HOST_ONLY' });
   });
 
   it('serves the full preview to the host only', async () => {
     const f = await fixture();
-    expect((await f.action(host, f.hostToken, { id: 'plan-1', type: 'plan-preview', mode: 'standard' })).status).toBe(200);
+    expect(
+      (await f.action(host, f.hostToken, { id: 'plan-1', type: 'plan-preview', mode: 'standard' })).status,
+    ).toBe(200);
     const hostPreview = await f.app.request(`/api/rooms/${f.code}/plan`, { headers: auth(f.hostToken) });
     expect(hostPreview.status).toBe(200);
-    const plan = (await hostPreview.json() as { plan: { counts: { total: number }; sets: unknown[]; poolIds: string[]; approved: boolean } }).plan;
+    const plan = (
+      (await hostPreview.json()) as {
+        plan: { counts: { total: number }; sets: unknown[]; poolIds: string[]; approved: boolean };
+      }
+    ).plan;
     expect(plan.approved).toBe(false);
     expect(plan.counts.total).toBe(120);
     expect(plan.sets).toHaveLength(15);
@@ -132,7 +165,11 @@ describe('WP-H room plan persistence and host-only access', () => {
     const second = f.store.get(f.code, f.hostUser).planDraft!;
     expect(second.planVersion).toBe(2);
     expect(second.seed).not.toBe(first.seed);
-    const stale = await f.action(host, f.hostToken, { id: 'plan-stale', type: 'plan-approve', planVersion: 1 });
+    const stale = await f.action(host, f.hostToken, {
+      id: 'plan-stale',
+      type: 'plan-approve',
+      planVersion: 1,
+    });
     expect(stale.status).toBe(400);
     expect(await stale.json()).toMatchObject({ code: 'STALE_PLAN' });
     expect(f.store.get(f.code, f.hostUser).plan).toBeUndefined();
@@ -141,14 +178,24 @@ describe('WP-H room plan persistence and host-only access', () => {
   it('approves atomically and follows the persisted order exactly once', async () => {
     const f = await fixture();
     await f.action(host, f.hostToken, { id: 'plan-1', type: 'plan-preview', mode: 'quick' });
-    const approved = await f.action(host, f.hostToken, { id: 'plan-approve-1', type: 'plan-approve', planVersion: 1 });
+    const approved = await f.action(host, f.hostToken, {
+      id: 'plan-approve-1',
+      type: 'plan-approve',
+      planVersion: 1,
+    });
     expect(approved.status).toBe(200);
-    const body = await approved.json() as { room: Room };
+    const body = (await approved.json()) as { room: Room };
     expect(body.room.status).toBe('LIVE');
     expect(body.room.players).toHaveLength(80);
     expect(body.room.plan).toBeUndefined();
     expect(body.room.planDraft).toBeUndefined();
-    expect(body.room.planSummary).toMatchObject({ mode: 'quick', setName: 'Opening Marquee', position: 1, total: 80, remaining: 79 });
+    expect(body.room.planSummary).toMatchObject({
+      mode: 'quick',
+      setName: 'Opening Marquee',
+      position: 1,
+      total: 80,
+      remaining: 79,
+    });
     const stored = f.store.get(f.code, f.hostUser);
     expect(stored.plan!.orderedPlayerIds).toHaveLength(80);
     expect(new Set(stored.plan!.orderedPlayerIds).size).toBe(80);
@@ -158,7 +205,12 @@ describe('WP-H room plan persistence and host-only access', () => {
     // Settle the opening lot and advance; the second lot is the plan's second ID.
     const opened = stored.players[stored.currentPlayerIndex]!;
     settle(stored, stored.deadline!);
-    const next = applyAction(stored, f.hostUser.id, { id: 'advance-1', type: 'next' } as Action, f.now() + 90000);
+    const next = applyAction(
+      stored,
+      f.hostUser.id,
+      { id: 'advance-1', type: 'next' } as Action,
+      f.now() + 90000,
+    );
     expect(next.players[next.currentPlayerIndex]!.id).toBe(next.plan!.orderedPlayerIds[1]);
     expect(next.players[next.currentPlayerIndex]!.id).not.toBe(opened.id);
   });
@@ -196,7 +248,9 @@ describe('WP-H room plan persistence and host-only access', () => {
     expect(lines[0]).toContain('position,set name,player ID');
     expect(lines[1]).toContain('Opening Marquee');
     expect(lines).toEqual(draftLines);
-    const guestResponse = await f.app.request(`/api/rooms/${f.code}/plan/export`, { headers: auth(f.guestToken) });
+    const guestResponse = await f.app.request(`/api/rooms/${f.code}/plan/export`, {
+      headers: auth(f.guestToken),
+    });
     expect(guestResponse.status).toBe(403);
   });
 
@@ -205,7 +259,7 @@ describe('WP-H room plan persistence and host-only access', () => {
     await f.action(host, f.hostToken, { id: 'plan-1', type: 'plan-preview', mode: 'standard' });
     const started = await f.action(host, f.hostToken, { id: 'start-1', type: 'start' });
     expect(started.status).toBe(200);
-    const body = await started.json() as { room: Room };
+    const body = (await started.json()) as { room: Room };
     expect(body.room.status).toBe('LIVE');
     expect(body.room.planSummary).toMatchObject({ mode: 'standard', total: 120 });
     expect(body.room.plan).toBeUndefined();
@@ -235,7 +289,11 @@ describe('WP-H room plan persistence and host-only access', () => {
   it('persists a mega plan without leaking the order into snapshots', async () => {
     const f = await fixture();
     await f.action(host, f.hostToken, { id: 'plan-1', type: 'plan-preview', mode: 'mega' });
-    const approved = await f.action(host, f.hostToken, { id: 'plan-approve-1', type: 'plan-approve', planVersion: 1 });
+    const approved = await f.action(host, f.hostToken, {
+      id: 'plan-approve-1',
+      type: 'plan-approve',
+      planVersion: 1,
+    });
     expect(approved.status).toBe(200);
     const stored = f.store.get(f.code, f.hostUser);
     expect(stored.players).toHaveLength(250);
@@ -262,6 +320,6 @@ describe('WP-H room plan persistence and host-only access', () => {
     const room = createRoom('LEGACY', host, settingsSchema.parse({}), 1000);
     expect(room.players[0]!.isSample).toBe(true);
     expect(room.plan).toBeUndefined();
-    expect(room.players.every(player => player.stats !== undefined)).toBe(true);
+    expect(room.players.every((player) => player.stats !== undefined)).toBe(true);
   });
 });

@@ -49,7 +49,9 @@ export interface PlayerStats {
 export const playerStatsVersion: string = data.datasetVersion;
 export const playerStatsSeasons: readonly number[] = data.seasons;
 export const playerStatsSourceNote: string = data.sourceNote;
-export const playerStats: Readonly<Record<string, PlayerStats>> = data.players as Readonly<Record<string, PlayerStats>>;
+export const playerStats: Readonly<Record<string, PlayerStats>> = data.players as Readonly<
+  Record<string, PlayerStats>
+>;
 
 /** Returns undefined when the player has no statistics row at all. */
 export function statsFor(playerId: string): PlayerStats | undefined {

@@ -1,6 +1,13 @@
 import type { AuctionMode, PlayerRole, PlayerTier } from '../../shared/src/domain';
 import type {
-  Catalog, CatalogPlayer, PlanAdjustment, PlanRequest, PlanResult, PlanRules, PlanSet, Tier,
+  Catalog,
+  CatalogPlayer,
+  PlanAdjustment,
+  PlanRequest,
+  PlanResult,
+  PlanRules,
+  PlanSet,
+  Tier,
 } from './types';
 
 export const tiers: readonly Tier[] = ['A', 'B', 'C', 'D', 'E'];
@@ -23,7 +30,7 @@ export function createRng(seed: string) {
     state = Math.imul(state, 16777619);
   }
   const next = () => {
-    state = (state + 0x6D2B79F5) | 0;
+    state = (state + 0x6d2b79f5) | 0;
     let value = Math.imul(state ^ (state >>> 15), 1 | state);
     value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
     return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
@@ -50,7 +57,11 @@ function countTiers(players: readonly CatalogPlayer[]): Record<Tier, number> {
 }
 
 /** Fill each quota; move an unmet deficit to the next tier that has spare players. */
-function resolveQuotas(counts: Record<Tier, number>, desired: Record<Tier, number>, adjustments: PlanAdjustment[]) {
+function resolveQuotas(
+  counts: Record<Tier, number>,
+  desired: Record<Tier, number>,
+  adjustments: PlanAdjustment[],
+) {
   const quota = { ...desired };
   let deficit = 0;
   for (const tier of tiers) {
@@ -86,7 +97,7 @@ function largestRemainder(counts: Record<PlayerRole, number>, quota: number): Re
   const fractions: { role: PlayerRole; value: number; index: number }[] = [];
   let assigned = 0;
   roleOrder.forEach((role, index) => {
-    const exact = counts[role] * quota / total;
+    const exact = (counts[role] * quota) / total;
     const base = Math.min(counts[role], Math.floor(exact));
     result[role] = base;
     assigned += base;
@@ -95,7 +106,7 @@ function largestRemainder(counts: Record<PlayerRole, number>, quota: number): Re
   const remaining = Math.min(quota, total) - assigned;
   fractions.sort((left, right) => right.value - left.value || left.index - right.index);
   for (let index = 0; index < remaining; index++) {
-    const candidate = fractions.find(item => result[item.role] < counts[item.role]);
+    const candidate = fractions.find((item) => result[item.role] < counts[item.role]);
     if (!candidate) break;
     result[candidate.role]++;
     candidate.value = -1;
@@ -103,24 +114,39 @@ function largestRemainder(counts: Record<PlayerRole, number>, quota: number): Re
   return result;
 }
 
-function selectTier(players: readonly CatalogPlayer[], quota: number, rng: ReturnType<typeof createRng>): CatalogPlayer[] {
+function selectTier(
+  players: readonly CatalogPlayer[],
+  quota: number,
+  rng: ReturnType<typeof createRng>,
+): CatalogPlayer[] {
   if (quota <= 0) return [];
-  const byRole: Record<PlayerRole, CatalogPlayer[]> = { Wicketkeeper: [], Batter: [], 'All-rounder': [], Bowler: [] };
+  const byRole: Record<PlayerRole, CatalogPlayer[]> = {
+    Wicketkeeper: [],
+    Batter: [],
+    'All-rounder': [],
+    Bowler: [],
+  };
   for (const player of players) byRole[player.role].push(player);
-  const targets = largestRemainder({
-    Wicketkeeper: byRole.Wicketkeeper.length,
-    Batter: byRole.Batter.length,
-    'All-rounder': byRole['All-rounder'].length,
-    Bowler: byRole.Bowler.length,
-  }, quota);
+  const targets = largestRemainder(
+    {
+      Wicketkeeper: byRole.Wicketkeeper.length,
+      Batter: byRole.Batter.length,
+      'All-rounder': byRole['All-rounder'].length,
+      Bowler: byRole.Bowler.length,
+    },
+    quota,
+  );
   const picked: CatalogPlayer[] = [];
   const used = new Set<string>();
   for (const role of roleOrder) {
     const take = Math.min(targets[role], byRole[role].length);
-    for (const player of rng.shuffle(byRole[role]).slice(0, take)) { picked.push(player); used.add(player.id); }
+    for (const player of rng.shuffle(byRole[role]).slice(0, take)) {
+      picked.push(player);
+      used.add(player.id);
+    }
   }
   if (picked.length < quota) {
-    const rest = rng.shuffle(players.filter(player => !used.has(player.id)));
+    const rest = rng.shuffle(players.filter((player) => !used.has(player.id)));
     picked.push(...rest.slice(0, quota - picked.length));
   }
   return picked;
@@ -130,24 +156,32 @@ function partitionSizes(remaining: number, minSize = 5, maxSize = 8): number[] {
   if (remaining <= 0) return [];
   let count = Math.ceil(remaining / maxSize);
   while (count < remaining && remaining / count < minSize) count++;
-  const base = Math.floor(remaining / count), extra = remaining % count;
+  const base = Math.floor(remaining / count),
+    extra = remaining % count;
   return Array.from({ length: count }, (_, index) => base + (index < extra ? 1 : 0));
 }
 
 /** Alternate low/high set indices so a tier is visible in the opening, middle and late rounds. */
 function spreadIndices(from: number, to: number): number[] {
   const indices: number[] = [];
-  let low = from, high = to;
+  let low = from,
+    high = to;
   while (low <= high) {
     indices.push(low);
     if (low !== high) indices.push(high);
-    low++; high--;
+    low++;
+    high--;
   }
   return indices;
 }
 
 function groupByRole(players: readonly CatalogPlayer[]): Record<PlayerRole, CatalogPlayer[]> {
-  const groups: Record<PlayerRole, CatalogPlayer[]> = { Wicketkeeper: [], Batter: [], 'All-rounder': [], Bowler: [] };
+  const groups: Record<PlayerRole, CatalogPlayer[]> = {
+    Wicketkeeper: [],
+    Batter: [],
+    'All-rounder': [],
+    Bowler: [],
+  };
   for (const player of players) groups[player.role].push(player);
   return groups;
 }
@@ -160,7 +194,7 @@ function roleCounts(players: readonly CatalogPlayer[]): Record<PlayerRole, numbe
 
 /** A role can avoid a run longer than three only when the other roles supply enough separators. */
 function mixedFeasible(counts: Record<PlayerRole, number>, total: number): boolean {
-  return roleOrder.every(role => counts[role] <= 3 * (total - counts[role] + 1));
+  return roleOrder.every((role) => counts[role] <= 3 * (total - counts[role] + 1));
 }
 
 /**
@@ -175,7 +209,7 @@ function repairMixedRosters(rosters: CatalogPlayer[][], roleSets: ReadonlyMap<nu
       if (!canUse(index)) continue;
       const roster = rosters[index]!;
       const counts = roleCounts(roster);
-      const bad = roleOrder.find(role => counts[role] > 3 * (roster.length - counts[role] + 1));
+      const bad = roleOrder.find((role) => counts[role] > 3 * (roster.length - counts[role] + 1));
       if (!bad) continue;
       let target: { index: number; player: CatalogPlayer } | null = null;
       // Prefer a swap that keeps both sets feasible; fall back to any different role.
@@ -186,23 +220,32 @@ function repairMixedRosters(rosters: CatalogPlayer[][], roleSets: ReadonlyMap<nu
         for (const player of donorRoster) {
           if (player.role === bad) continue;
           const nextRoster = { ...counts, [bad]: counts[bad] - 1, [player.role]: counts[player.role] + 1 };
-          const nextDonor = { ...donorCounts, [player.role]: donorCounts[player.role] - 1, [bad]: donorCounts[bad] + 1 };
-          if (mixedFeasible(nextRoster, roster.length) && mixedFeasible(nextDonor, donorRoster.length)) { target = { index: donorIndex, player }; break; }
+          const nextDonor = {
+            ...donorCounts,
+            [player.role]: donorCounts[player.role] - 1,
+            [bad]: donorCounts[bad] + 1,
+          };
+          if (mixedFeasible(nextRoster, roster.length) && mixedFeasible(nextDonor, donorRoster.length)) {
+            target = { index: donorIndex, player };
+            break;
+          }
         }
       }
       if (!target) {
         for (let donorIndex = 0; donorIndex < rosters.length && !target; donorIndex++) {
           if (donorIndex === index || !canUse(donorIndex)) continue;
-          const player = rosters[donorIndex]!.find(entry => entry.role !== bad);
+          const player = rosters[donorIndex]!.find((entry) => entry.role !== bad);
           if (player) target = { index: donorIndex, player };
         }
       }
       if (!target) continue;
-      const outgoing = roster.find(entry => entry.role === bad)!;
-      const sameTier = rosters[target.index]!.find(entry => entry.role === target!.player.role && entry.tier === outgoing.tier);
+      const outgoing = roster.find((entry) => entry.role === bad)!;
+      const sameTier = rosters[target.index]!.find(
+        (entry) => entry.role === target!.player.role && entry.tier === outgoing.tier,
+      );
       const incoming = sameTier ?? target.player;
-      rosters[index] = roster.map(entry => entry === outgoing ? incoming : entry);
-      rosters[target.index] = rosters[target.index]!.map(entry => entry === incoming ? outgoing : entry);
+      rosters[index] = roster.map((entry) => (entry === outgoing ? incoming : entry));
+      rosters[target.index] = rosters[target.index]!.map((entry) => (entry === incoming ? outgoing : entry));
       repaired = true;
     }
     if (!repaired) break;
@@ -219,13 +262,17 @@ function arrangeMixed(players: readonly CatalogPlayer[], rng: ReturnType<typeof 
   const queues = groupByRole(shuffled);
   for (const role of roleOrder) queues[role] = rng.shuffle(queues[role]);
   const output: CatalogPlayer[] = [];
-  let runRole: PlayerRole | null = null, runLength = 0;
+  let runRole: PlayerRole | null = null,
+    runLength = 0;
   while (output.length < shuffled.length) {
-    const available = roleOrder.filter(role => queues[role].length > 0);
+    const available = roleOrder.filter((role) => queues[role].length > 0);
     if (!available.length) break;
-    const legal = available.filter(role => !(role === runRole && runLength >= 3));
+    const legal = available.filter((role) => !(role === runRole && runLength >= 3));
     const pool = legal.length ? legal : available;
-    pool.sort((left, right) => queues[right].length - queues[left].length || roleOrder.indexOf(left) - roleOrder.indexOf(right));
+    pool.sort(
+      (left, right) =>
+        queues[right].length - queues[left].length || roleOrder.indexOf(left) - roleOrder.indexOf(right),
+    );
     const role = pool[0]!;
     output.push(queues[role].pop()!);
     runLength = role === runRole ? runLength + 1 : 1;
@@ -234,13 +281,26 @@ function arrangeMixed(players: readonly CatalogPlayer[], rng: ReturnType<typeof 
   return output;
 }
 
-function setLabel(players: readonly CatalogPlayer[], role: PlayerRole | null, used: Map<string, number>, opening: boolean): string {
+function setLabel(
+  players: readonly CatalogPlayer[],
+  role: PlayerRole | null,
+  used: Map<string, number>,
+  opening: boolean,
+): string {
   let base: string;
   if (opening) base = 'Opening Marquee';
   else if (role) base = role === 'All-rounder' ? 'All-rounders' : `${role}s`;
   else {
-    const average = players.reduce((sum, player) => sum + tierRank[player.tier], 0) / Math.max(1, players.length);
-    base = average <= 1.8 ? 'Established Mix' : average <= 2.8 ? 'Balanced Mix' : average <= 4.2 ? 'Emerging Mix' : 'Squad Builders';
+    const average =
+      players.reduce((sum, player) => sum + tierRank[player.tier], 0) / Math.max(1, players.length);
+    base =
+      average <= 1.8
+        ? 'Established Mix'
+        : average <= 2.8
+          ? 'Balanced Mix'
+          : average <= 4.2
+            ? 'Emerging Mix'
+            : 'Squad Builders';
   }
   const count = (used.get(base) ?? 0) + 1;
   used.set(base, count);
@@ -250,9 +310,15 @@ function setLabel(players: readonly CatalogPlayer[], role: PlayerRole | null, us
 export function planAuction(request: PlanRequest): PlanResult {
   const adjustments: PlanAdjustment[] = [];
   const players = catalogPlayers(request.catalog);
-  const byId = new Map(players.map(player => [player.id, player]));
+  const byId = new Map(players.map((player) => [player.id, player]));
   if (byId.size !== players.length) {
-    return { ok: false, blockedReason: 'The catalog contains duplicate player IDs.', poolIds: [], sets: [], adjustments };
+    return {
+      ok: false,
+      blockedReason: 'The catalog contains duplicate player IDs.',
+      poolIds: [],
+      sets: [],
+      adjustments,
+    };
   }
   const rules = request.rules;
   const minimumPlayers = Math.max(2, rules.teamCount * rules.minSquad);
@@ -260,7 +326,9 @@ export function planAuction(request: PlanRequest): PlanResult {
     return {
       ok: false,
       blockedReason: `The catalog has ${players.length} players but ${rules.teamCount} teams with a minimum squad of ${rules.minSquad} need ${minimumPlayers}.`,
-      poolIds: [], sets: [], adjustments,
+      poolIds: [],
+      sets: [],
+      adjustments,
     };
   }
   const rng = createRng(`${request.seed}:${request.mode}:plan-v1`);
@@ -275,28 +343,43 @@ export function planAuction(request: PlanRequest): PlanResult {
       return {
         ok: false,
         blockedReason: `The catalog cannot supply the requested ${request.mode} pool of ${tiers.reduce((sum, tier) => sum + defaultQuotas[request.mode][tier], 0)} players.`,
-        poolIds: [], sets: [], adjustments,
+        poolIds: [],
+        sets: [],
+        adjustments,
       };
     }
   }
 
   const selected: CatalogPlayer[] = [];
-  for (const tier of tiers) selected.push(...selectTier(players.filter(player => player.tier === tier), quota[tier], rng));
-  const unique = new Set(selected.map(player => player.id));
+  for (const tier of tiers)
+    selected.push(
+      ...selectTier(
+        players.filter((player) => player.tier === tier),
+        quota[tier],
+        rng,
+      ),
+    );
+  const unique = new Set(selected.map((player) => player.id));
   if (unique.size !== selected.length) {
-    return { ok: false, blockedReason: 'The planner selected a player more than once.', poolIds: [], sets: [], adjustments };
+    return {
+      ok: false,
+      blockedReason: 'The planner selected a player more than once.',
+      poolIds: [],
+      sets: [],
+      adjustments,
+    };
   }
 
   // Keep enough domestic players for every team to reach its minimum squad under the overseas cap.
   const domesticNeeded = rules.teamCount * Math.max(0, rules.minSquad - rules.maxOverseas);
-  const domesticSelected = selected.filter(player => !player.overseas);
+  const domesticSelected = selected.filter((player) => !player.overseas);
   if (domesticSelected.length < domesticNeeded) {
-    const selectedIds = new Set(selected.map(player => player.id));
-    const spareDomestic = players.filter(player => !player.overseas && !selectedIds.has(player.id));
+    const selectedIds = new Set(selected.map((player) => player.id));
+    const spareDomestic = players.filter((player) => !player.overseas && !selectedIds.has(player.id));
     let swaps = domesticNeeded - domesticSelected.length;
-    for (const overseas of selected.filter(player => player.overseas).reverse()) {
+    for (const overseas of selected.filter((player) => player.overseas).reverse()) {
       if (swaps <= 0) break;
-      const replacement = spareDomestic.find(player => player.tier === overseas.tier) ?? spareDomestic[0];
+      const replacement = spareDomestic.find((player) => player.tier === overseas.tier) ?? spareDomestic[0];
       if (!replacement) break;
       const index = selected.indexOf(overseas);
       selected[index] = replacement;
@@ -307,22 +390,26 @@ export function planAuction(request: PlanRequest): PlanResult {
         message: `${overseas.name} was replaced by ${replacement.name} to keep enough domestic players for ${rules.teamCount} teams.`,
       });
     }
-    if (selected.filter(player => !player.overseas).length < domesticNeeded) {
+    if (selected.filter((player) => !player.overseas).length < domesticNeeded) {
       return {
         ok: false,
         blockedReason: 'The catalog cannot supply enough domestic players for the squad rules.',
-        poolIds: [], sets: [], adjustments,
+        poolIds: [],
+        sets: [],
+        adjustments,
       };
     }
   }
 
-  const marquee = selected.filter(player => player.marquee);
+  const marquee = selected.filter((player) => player.marquee);
   const openingSize = Math.min(8, marquee.length);
   if (openingSize < 6) {
     return {
       ok: false,
       blockedReason: 'The catalog needs at least six marquee players for a mixed opening set.',
-      poolIds: [], sets: [], adjustments,
+      poolIds: [],
+      sets: [],
+      adjustments,
     };
   }
   const marqueeByRole = groupByRole(rng.shuffle(marquee));
@@ -332,35 +419,41 @@ export function planAuction(request: PlanRequest): PlanResult {
     let added = false;
     for (const role of openingRoles) {
       const player = marqueeByRole[role].pop();
-      if (player) { opening.push(player); added = true; }
+      if (player) {
+        opening.push(player);
+        added = true;
+      }
       if (opening.length >= openingSize) break;
     }
     if (!added) break;
   }
-  if (new Set(opening.map(player => player.role)).size < 2) {
+  if (new Set(opening.map((player) => player.role)).size < 2) {
     return {
       ok: false,
       blockedReason: 'The catalog cannot supply a mixed-role marquee opening set.',
-      poolIds: [], sets: [], adjustments,
+      poolIds: [],
+      sets: [],
+      adjustments,
     };
   }
 
-  const remaining = selected.filter(player => !opening.some(open => open.id === player.id));
+  const remaining = selected.filter((player) => !opening.some((open) => open.id === player.id));
   const sizes = partitionSizes(remaining.length);
   const totalSets = 1 + sizes.length;
   const capacities = [opening.length, ...sizes];
   const rosters: CatalogPlayer[][] = Array.from({ length: totalSets }, () => []);
   rosters[0] = opening;
-  const assigned = new Set(opening.map(player => player.id));
-  const available = remaining.filter(player => !assigned.has(player.id));
+  const assigned = new Set(opening.map((player) => player.id));
+  const available = remaining.filter((player) => !assigned.has(player.id));
   const availableByRole = groupByRole(available);
   for (const role of roleOrder) availableByRole[role] = rng.shuffle(availableByRole[role]);
 
   const roleSets = new Map<number, PlayerRole>();
   const desiredRoleSets = Math.max(4, Math.round(totalSets * 0.35));
-  const candidates = totalSets >= 6
-    ? [...new Set(spreadIndices(2, Math.max(2, totalSets - 2)))].sort((left, right) => left - right)
-    : [];
+  const candidates =
+    totalSets >= 6
+      ? [...new Set(spreadIndices(2, Math.max(2, totalSets - 2)))].sort((left, right) => left - right)
+      : [];
   const roleIndices: number[] = [];
   if (candidates.length) {
     const step = candidates.length / desiredRoleSets;
@@ -387,27 +480,45 @@ export function planAuction(request: PlanRequest): PlanResult {
       for (let attempt = 0; attempt < order.length; attempt++) {
         const index = order[(cursor + attempt) % order.length]!;
         if (rosters[index]!.length >= capacities[index]!) continue;
-        if (rosters[index]!.filter(entry => entry.tier === player.tier).length >= maxPerSet) continue;
-        rosters[index]!.push(player); assigned.add(player.id); cursor = (cursor + attempt + 1) % order.length; return;
+        if (rosters[index]!.filter((entry) => entry.tier === player.tier).length >= maxPerSet) continue;
+        rosters[index]!.push(player);
+        assigned.add(player.id);
+        cursor = (cursor + attempt + 1) % order.length;
+        return;
       }
       // Capacity may force a set beyond the soft per-set cap; keep cycling for fairness.
       for (let attempt = 0; attempt < order.length; attempt++) {
         const index = order[(cursor + attempt) % order.length]!;
         if (rosters[index]!.length >= capacities[index]!) continue;
-        rosters[index]!.push(player); assigned.add(player.id); cursor = (cursor + attempt + 1) % order.length; return;
+        rosters[index]!.push(player);
+        assigned.add(player.id);
+        cursor = (cursor + attempt + 1) % order.length;
+        return;
       }
       for (let index = 1; index < totalSets; index++) {
-        if (rosters[index]!.length < capacities[index]!) { rosters[index]!.push(player); assigned.add(player.id); return; }
+        if (rosters[index]!.length < capacities[index]!) {
+          rosters[index]!.push(player);
+          assigned.add(player.id);
+          return;
+        }
       }
     };
   };
 
-  const ascending = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index);
+  const ascending = (from: number, to: number) =>
+    Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index);
   const tailStart = Math.max(1, totalSets - Math.max(2, Math.round(totalSets * 0.25)));
-  const tailFirst = [...Array.from({ length: totalSets - tailStart }, (_, index) => totalSets - 1 - index), ...ascending(1, tailStart - 1)];
+  const tailFirst = [
+    ...Array.from({ length: totalSets - tailStart }, (_, index) => totalSets - 1 - index),
+    ...ascending(1, tailStart - 1),
+  ];
 
   const byTier = new Map<Tier, CatalogPlayer[]>();
-  for (const tier of tiers) byTier.set(tier, rng.shuffle(selected.filter(player => player.tier === tier && !assigned.has(player.id))));
+  for (const tier of tiers)
+    byTier.set(
+      tier,
+      rng.shuffle(selected.filter((player) => player.tier === tier && !assigned.has(player.id))),
+    );
   const placeA = spreadPlacer(ascending(1, totalSets - 1), 1);
   const placeB = spreadPlacer(ascending(1, Math.max(1, totalSets - 2)), 2);
   const placeC = spreadPlacer(ascending(1, totalSets - 1), 2);
@@ -421,11 +532,13 @@ export function planAuction(request: PlanRequest): PlanResult {
   for (const player of available) placeRest(player);
   repairMixedRosters(rosters, roleSets);
 
-  if (rosters.some(roster => roster.length < 5)) {
+  if (rosters.some((roster) => roster.length < 5)) {
     return {
       ok: false,
       blockedReason: 'The catalog cannot form auction sets of at least five players.',
-      poolIds: [], sets: [], adjustments,
+      poolIds: [],
+      sets: [],
+      adjustments,
     };
   }
 
@@ -433,12 +546,21 @@ export function planAuction(request: PlanRequest): PlanResult {
   const sets: PlanSet[] = rosters.map((roster, index) => {
     const role = roleSets.get(index) ?? null;
     const ordered = role ? rng.shuffle(roster) : arrangeMixed(roster, rng);
-    return { name: setLabel(ordered, role, usedNames, index === 0), playerIds: ordered.map(player => player.id) };
+    return {
+      name: setLabel(ordered, role, usedNames, index === 0),
+      playerIds: ordered.map((player) => player.id),
+    };
   });
 
-  const poolIds = selected.map(player => player.id);
+  const poolIds = selected.map((player) => player.id);
   if (poolIds.length !== new Set(poolIds).size) {
-    return { ok: false, blockedReason: 'The planner produced a duplicate pool entry.', poolIds: [], sets: [], adjustments };
+    return {
+      ok: false,
+      blockedReason: 'The planner produced a duplicate pool entry.',
+      poolIds: [],
+      sets: [],
+      adjustments,
+    };
   }
   return { ok: true, poolIds, sets, adjustments };
 }
@@ -453,5 +575,12 @@ export function summarizeSelection(players: readonly CatalogPlayer[]) {
     byRole[player.role]++;
     if (player.overseas) overseas++;
   }
-  return { total: players.length, byTier, byRole, overseas, domestic: players.length - overseas, marquee: players.filter(player => player.marquee).length };
+  return {
+    total: players.length,
+    byTier,
+    byRole,
+    overseas,
+    domestic: players.length - overseas,
+    marquee: players.filter((player) => player.marquee).length,
+  };
 }

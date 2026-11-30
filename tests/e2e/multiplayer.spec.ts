@@ -34,7 +34,10 @@ async function startTwoPlayerRoom(page: Page, browser: any, testInfo: any, obser
   return { code, invite, other, guest };
 }
 
-test('a bid accepted for one user appears for the other with the same amount and bidder', async ({ page, browser }, testInfo) => {
+test('a bid accepted for one user appears for the other with the same amount and bidder', async ({
+  page,
+  browser,
+}, testInfo) => {
   const { other, guest } = await startTwoPlayerRoom(page, browser, testInfo);
   try {
     const { lot } = await currentLot(page, page.url().split('room=')[1]!);
@@ -50,26 +53,45 @@ test('a bid accepted for one user appears for the other with the same amount and
     const server = (await readRoom(page, code)).body.room;
     expect(server.currentBid).toBe(lot.basePrice);
     expect(server.leadingTeamId).toBe('t2');
-  } finally { await other.close(); }
+  } finally {
+    await other.close();
+  }
 });
 
-test('simultaneous bids from two users accept exactly one and never double-charge', async ({ page, browser }, testInfo) => {
+test('simultaneous bids from two users accept exactly one and never double-charge', async ({
+  page,
+  browser,
+}, testInfo) => {
   const { other, guest } = await startTwoPlayerRoom(page, browser, testInfo);
   try {
     const code = page.url().split('room=')[1]!.split('&')[0];
     // Both bid at the same instant through the API, bypassing UI timing.
-    const bid = (p: Page) => p.evaluate(async c => {
-      const room = await (await fetch('/api/rooms/' + c, { headers: { Authorization: 'Bearer ' + localStorage.getItem('aa-token') } })).json();
-      const lot = room.room.players[room.room.currentPlayerIndex];
-      const r = await fetch(`/api/rooms/${c}/actions`, {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + localStorage.getItem('aa-token'), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: crypto.randomUUID(), type: 'bid', playerId: lot.id, amount: lot.basePrice, expectedVersion: room.room.version }),
-      });
-      return { status: r.status, body: await r.json() };
-    }, code);
+    const bid = (p: Page) =>
+      p.evaluate(async (c) => {
+        const room = await (
+          await fetch('/api/rooms/' + c, {
+            headers: { Authorization: 'Bearer ' + localStorage.getItem('aa-token') },
+          })
+        ).json();
+        const lot = room.room.players[room.room.currentPlayerIndex];
+        const r = await fetch(`/api/rooms/${c}/actions`, {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + localStorage.getItem('aa-token'),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            id: crypto.randomUUID(),
+            type: 'bid',
+            playerId: lot.id,
+            amount: lot.basePrice,
+            expectedVersion: room.room.version,
+          }),
+        });
+        return { status: r.status, body: await r.json() };
+      }, code);
     const [a, b] = await Promise.all([bid(page), bid(guest)]);
-    const accepted = [a, b].filter(r => r.status === 200);
+    const accepted = [a, b].filter((r) => r.status === 200);
     expect(accepted.length).toBeLessThanOrEqual(1);
 
     const after = (await readRoom(page, code)).body.room;
@@ -77,12 +99,19 @@ test('simultaneous bids from two users accept exactly one and never double-charg
     expect(bidEvents).toHaveLength(1);
     // Exactly one team paid for this lot.
     for (const team of after.teams) {
-      expect(team.budget + team.squad.reduce((s: number, p: { price: number }) => s + p.price, 0)).toBe(after.settings.budget);
+      expect(team.budget + team.squad.reduce((s: number, p: { price: number }) => s + p.price, 0)).toBe(
+        after.settings.budget,
+      );
     }
-  } finally { await other.close(); }
+  } finally {
+    await other.close();
+  }
 });
 
-test('team budgets stay accurate and the winner is the only team charged', async ({ page, browser }, testInfo) => {
+test('team budgets stay accurate and the winner is the only team charged', async ({
+  page,
+  browser,
+}, testInfo) => {
   const { other, guest } = await startTwoPlayerRoom(page, browser, testInfo);
   try {
     const code = page.url().split('room=')[1]!.split('&')[0];
@@ -99,9 +128,13 @@ test('team budgets stay accurate and the winner is the only team charged', async
     expect(after.teams[0].squad).toEqual([]);
     // Conservation: budgets + squad spend always equals the original purse.
     for (const team of after.teams) {
-      expect(team.budget + team.squad.reduce((s: number, p: { price: number }) => s + p.price, 0)).toBe(after.settings.budget);
+      expect(team.budget + team.squad.reduce((s: number, p: { price: number }) => s + p.price, 0)).toBe(
+        after.settings.budget,
+      );
     }
-  } finally { await other.close(); }
+  } finally {
+    await other.close();
+  }
 });
 
 test('sold state is identical on both clients after the lot settles', async ({ page, browser }, testInfo) => {
@@ -121,10 +154,15 @@ test('sold state is identical on both clients after the lot settles', async ({ p
     const sold = host.players.filter((p: { status: string }) => p.status === 'sold');
     expect(sold).toHaveLength(1);
     expect(guestView.players.filter((p: { status: string }) => p.status === 'sold')).toHaveLength(1);
-  } finally { await other.close(); }
+  } finally {
+    await other.close();
+  }
 });
 
-test('refresh and reconnect restore the same authoritative state without duplicating bids', async ({ page, browser }, testInfo) => {
+test('refresh and reconnect restore the same authoritative state without duplicating bids', async ({
+  page,
+  browser,
+}, testInfo) => {
   const { other, guest } = await startTwoPlayerRoom(page, browser, testInfo);
   try {
     const code = page.url().split('room=')[1]!.split('&')[0];
@@ -144,7 +182,9 @@ test('refresh and reconnect restore the same authoritative state without duplica
     expect(after.currentBid).toBe(before.currentBid);
     expect(after.version).toBe(before.version);
     expect(after.history.filter((e: { type: string }) => e.type === 'bid')).toHaveLength(1);
-  } finally { await other.close(); }
+  } finally {
+    await other.close();
+  }
 });
 
 test('a second room cannot observe or affect the first room', async ({ page, browser }, testInfo) => {
@@ -163,22 +203,26 @@ test('a second room cannot observe or affect the first room', async ({ page, bro
     try {
       await join(secondGuest, secondCode, secondInvite);
       await secondGuest.getByRole('button', { name: /Chennai Super Kings/ }).click();
-      await expect(second.getByRole('button', { name: 'Start auction', exact: true })).toBeEnabled({ timeout: 20_000 });
+      await expect(second.getByRole('button', { name: 'Start auction', exact: true })).toBeEnabled({
+        timeout: 20_000,
+      });
       await second.getByRole('button', { name: 'Start auction', exact: true }).click();
       await expect(second.locator('.room-status')).toContainText('LIVE');
 
-    // Bid in room 2 and confirm room 1 is untouched.
-    const before1 = (await readRoom(page, firstCode)).body.room;
-    await second.getByRole('button', { name: /^Bid / }).click();
-    await expect(second.locator('.leading')).toContainText('Mumbai');
-    const after1 = (await readRoom(page, firstCode)).body.room;
-    expect(after1.currentBid).toBe(before1.currentBid);
-    expect(after1.version).toBe(before1.version);
-    expect(after1.history.filter((e: { type: string }) => e.type === 'bid')).toHaveLength(before1.history.filter((e: { type: string }) => e.type === 'bid').length);
+      // Bid in room 2 and confirm room 1 is untouched.
+      const before1 = (await readRoom(page, firstCode)).body.room;
+      await second.getByRole('button', { name: /^Bid / }).click();
+      await expect(second.locator('.leading')).toContainText('Mumbai');
+      const after1 = (await readRoom(page, firstCode)).body.room;
+      expect(after1.currentBid).toBe(before1.currentBid);
+      expect(after1.version).toBe(before1.version);
+      expect(after1.history.filter((e: { type: string }) => e.type === 'bid')).toHaveLength(
+        before1.history.filter((e: { type: string }) => e.type === 'bid').length,
+      );
 
-    // The first room's guest never sees the second room's data.
-    const guestRoom = (await readRoom(first.guest, firstCode)).body.room;
-    expect(guestRoom.code).toBe(firstCode);
+      // The first room's guest never sees the second room's data.
+      const guestRoom = (await readRoom(first.guest, firstCode)).body.room;
+      expect(guestRoom.code).toBe(firstCode);
     } finally {
       await secondGuestContext.close();
     }
@@ -198,12 +242,19 @@ test('unauthorized actions are rejected without mutating the room', async ({ pag
       const post = async (body: object) => {
         const r = await fetch(`/api/rooms/${c}/actions`, {
           method: 'POST',
-          headers: { Authorization: 'Bearer ' + localStorage.getItem('aa-token'), 'Content-Type': 'application/json' },
+          headers: {
+            Authorization: 'Bearer ' + localStorage.getItem('aa-token'),
+            'Content-Type': 'application/json',
+          },
           body: JSON.stringify({ id: crypto.randomUUID(), ...body }),
         });
         return { status: r.status, code: (await r.json()).code };
       };
-      return [await post({ type: 'end' }), await post({ type: 'pause' }), await post({ type: 'update-settings', settings: {} })];
+      return [
+        await post({ type: 'end' }),
+        await post({ type: 'pause' }),
+        await post({ type: 'update-settings', settings: {} }),
+      ];
     }, code);
     for (const attempt of guestAttempts) {
       expect(attempt.status).toBeGreaterThanOrEqual(400);
@@ -211,18 +262,25 @@ test('unauthorized actions are rejected without mutating the room', async ({ pag
     const after = (await readRoom(page, code)).body.room;
     expect(after.status).toBe(before.status);
     expect(after.version).toBe(before.version);
-  } finally { await other.close(); }
+  } finally {
+    await other.close();
+  }
 });
 
-test('two bidders receive each late deadline and recover it after refresh', async ({ page, browser }, info) => {
+test('two bidders receive each late deadline and recover it after refresh', async ({
+  page,
+  browser,
+}, info) => {
   const observed = new Map<Page, Set<number>>();
   const observe = (p: Page) => {
     const deadlines = new Set<number>();
     observed.set(p, deadlines);
-    p.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
-      const frame = JSON.parse(payload.toString());
-      if (frame.room?.deadline) deadlines.add(frame.room.deadline);
-    }));
+    p.on('websocket', (socket) =>
+      socket.on('framereceived', ({ payload }) => {
+        const frame = JSON.parse(payload.toString());
+        if (frame.room?.deadline) deadlines.add(frame.room.deadline);
+      }),
+    );
   };
   const { code, guest, other } = await startTwoPlayerRoom(page, browser, info, observe);
   try {
@@ -230,7 +288,9 @@ test('two bidders receive each late deadline and recover it after refresh', asyn
     for (const bidder of [guest, page]) {
       await expect.poll(() => deadline - Date.now(), { timeout: 15000 }).toBeLessThan(7000);
       await bidder.getByRole('button', { name: /^Bid / }).click();
-      await expect.poll(async () => (await readRoom(page, code)).body.room.deadline).toBeGreaterThan(deadline);
+      await expect
+        .poll(async () => (await readRoom(page, code)).body.room.deadline)
+        .toBeGreaterThan(deadline);
       const room = (await readRoom(page, code)).body.room;
       const bid = room.history.filter((e: { type: string }) => e.type === 'bid').at(-1);
       deadline = room.deadline;
@@ -244,5 +304,7 @@ test('two bidders receive each late deadline and recover it after refresh', asyn
     const final = (await readRoom(guest, code)).body.room;
     expect(final.history.filter((e: { type: string }) => e.type === 'sold')).toHaveLength(1);
     expect(final.teams[0].squad).toHaveLength(1);
-  } finally { await other.close(); }
+  } finally {
+    await other.close();
+  }
 });

@@ -8,11 +8,19 @@ import { create, join } from './helpers';
 const WIDTHS = [320, 360, 390, 430];
 
 for (const width of WIDTHS) {
-  test(`mobile ${width}px live card keeps a large photo and compact stats`, async ({ page, browser }, testInfo) => {
+  test(`mobile ${width}px live card keeps a large photo and compact stats`, async ({
+    page,
+    browser,
+  }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     const { code, invite } = await create(page, { mode: 'quick' });
     await page.getByRole('button', { name: /Mumbai Indians/ }).click();
-    const ctx = await browser.newContext({ baseURL: 'http://127.0.0.1:5273', viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
+    const ctx = await browser.newContext({
+      baseURL: 'http://127.0.0.1:5273',
+      viewport: { width, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
     const guest = await ctx.newPage();
     try {
       await join(guest, code, invite);
@@ -43,16 +51,20 @@ for (const width of WIDTHS) {
       // Photograph keeps its aspect ratio (no stretching/cropping).
       const photo = art.locator('img.player-photo');
       if (await photo.count()) {
-        expect(await photo.first().evaluate(i => getComputedStyle(i).objectFit)).toBe('contain');
+        expect(await photo.first().evaluate((i) => getComputedStyle(i).objectFit)).toBe('contain');
       }
 
       // No horizontal overflow, and the bid button is reachable.
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       await expect(page.getByRole('button', { name: /^Bid / })).toBeVisible();
 
-      await page.locator('.current-player').screenshot({ path: `${process.env.AA_EVIDENCE_DIR}/card-${width}.png` });
+      await page
+        .locator('.current-player')
+        .screenshot({ path: `${process.env.AA_EVIDENCE_DIR}/card-${width}.png` });
       await page.screenshot({ path: `${process.env.AA_EVIDENCE_DIR}/mobile-${width}-live.png` });
-    } finally { await ctx.close(); }
+    } finally {
+      await ctx.close();
+    }
   });
 }
 
@@ -60,7 +72,10 @@ test('desktop live card is unchanged', async ({ page, browser }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { code, invite } = await create(page, { mode: 'quick' });
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
-  const ctx = await browser.newContext({ baseURL: 'http://127.0.0.1:5273', viewport: { width: 1440, height: 1000 } });
+  const ctx = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5273',
+    viewport: { width: 1440, height: 1000 },
+  });
   const guest = await ctx.newPage();
   try {
     await join(guest, code, invite);
@@ -72,5 +87,7 @@ test('desktop live card is unchanged', async ({ page, browser }, testInfo) => {
     expect(artBox.height).toBeGreaterThanOrEqual(240);
     expect(artBox.height).toBeLessThanOrEqual(246);
     await page.screenshot({ path: `${process.env.AA_EVIDENCE_DIR}/desktop-live.png` });
-  } finally { await ctx.close(); }
+  } finally {
+    await ctx.close();
+  }
 });

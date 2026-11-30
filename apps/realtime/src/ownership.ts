@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-export interface RoomHead { epoch: number; version: number }
+export interface RoomHead {
+  epoch: number;
+  version: number;
+}
 export interface OwnerGrant {
   readonly roomId: string;
   readonly ownerToken: string;
@@ -16,9 +19,7 @@ export interface RoomLeasePort {
 }
 
 export type WriteOutcome<Receipt> =
-  | { status: 'committed'; version: number; receipt: Receipt }
-  | { status: 'conflict' }
-  | { status: 'fenced' };
+  { status: 'committed'; version: number; receipt: Receipt } | { status: 'conflict' } | { status: 'fenced' };
 
 /** The adapter, not the caller, enforces these conditions atomically:
  * claimEpoch compares the old epoch and increments it without changing the version;
@@ -31,13 +32,26 @@ export interface FencedRoomPort<Change, Receipt> {
   commit(request: OwnerGrant & { expectedVersion: number; change: Change }): Promise<WriteOutcome<Receipt>>;
 }
 
-type LossReason = 'lease_expired' | 'lease_lost' | 'fenced' | 'uncertain_write' | 'invalid_response' | 'clock_invalid' | 'released';
+type LossReason =
+  | 'lease_expired'
+  | 'lease_lost'
+  | 'fenced'
+  | 'uncertain_write'
+  | 'invalid_response'
+  | 'clock_invalid'
+  | 'released';
 type OwnershipCode = 'ROOM_UNAVAILABLE' | 'OWNERSHIP_LOST' | 'STATE_CONFLICT' | 'TIMEOUT_RETRY';
 export class OwnershipError extends Error {
-  constructor(readonly code: OwnershipCode) { super(code); }
+  constructor(readonly code: OwnershipCode) {
+    super(code);
+  }
 }
 
-interface ActiveOwner { grant: OwnerGrant; validUntil: number; renewAt: number }
+interface ActiveOwner {
+  grant: OwnerGrant;
+  validUntil: number;
+  renewAt: number;
+}
 interface OwnershipOptions {
   /** Monotonic milliseconds, independent of wall-clock auction deadlines. */
   clock?: () => number;
@@ -71,8 +85,14 @@ export class RoomOwnership<Change, Receipt> {
     this.token = options.token ?? randomUUID;
     this.ttlMs = options.ttlMs ?? 15_000;
     this.renewEveryMs = options.renewEveryMs ?? 5_000;
-    if (!roomId || !Number.isSafeInteger(this.ttlMs) || this.ttlMs <= 0 ||
-        !Number.isSafeInteger(this.renewEveryMs) || this.renewEveryMs <= 0 || this.renewEveryMs >= this.ttlMs) {
+    if (
+      !roomId ||
+      !Number.isSafeInteger(this.ttlMs) ||
+      this.ttlMs <= 0 ||
+      !Number.isSafeInteger(this.renewEveryMs) ||
+      this.renewEveryMs <= 0 ||
+      this.renewEveryMs >= this.ttlMs
+    ) {
       throw new Error('Invalid room ownership configuration');
     }
   }
@@ -92,7 +112,13 @@ export class RoomOwnership<Change, Receipt> {
     this.active = undefined;
     this.generation++;
     // A failing cleanup observer cannot restore admission or replace the safe error.
-    if (wasActive) { try { this.options.onLost?.(reason); } catch { /* already demoted */ } }
+    if (wasActive) {
+      try {
+        this.options.onLost?.(reason);
+      } catch {
+        /* already demoted */
+      }
+    }
   }
 
   private current(generation = this.generation): ActiveOwner {
@@ -104,8 +130,12 @@ export class RoomOwnership<Change, Receipt> {
     return this.active;
   }
 
-  get grant(): OwnerGrant { return this.current().grant; }
-  get renewalDueAt(): number { return this.current().renewAt; }
+  get grant(): OwnerGrant {
+    return this.current().grant;
+  }
+  get renewalDueAt(): number {
+    return this.current().renewAt;
+  }
 
   private serial<T>(operation: () => Promise<T>): Promise<T> {
     const pending = this.queue.then(operation);
@@ -114,7 +144,11 @@ export class RoomOwnership<Change, Receipt> {
   }
 
   private async releaseToken(token: string): Promise<void> {
-    try { await this.leases.release(this.roomId, token); } catch { /* expires by TTL; never delete another token */ }
+    try {
+      await this.leases.release(this.roomId, token);
+    } catch {
+      /* expires by TTL; never delete another token */
+    }
   }
 
   acquire(): Promise<RoomHead> {
@@ -137,7 +171,11 @@ export class RoomOwnership<Change, Receipt> {
         this.checkGeneration(generation);
         if (!claimed) throw new OwnershipError('ROOM_UNAVAILABLE');
         this.validateHead(claimed);
-        if (claimed.epoch !== head.epoch + 1 || claimed.version < head.version || this.now() >= startedAt + this.ttlMs) {
+        if (
+          claimed.epoch !== head.epoch + 1 ||
+          claimed.version < head.version ||
+          this.now() >= startedAt + this.ttlMs
+        ) {
           throw new OwnershipError('ROOM_UNAVAILABLE');
         }
         // The durable round trip can span a lease failover. Confirm the SAME token
@@ -145,7 +183,8 @@ export class RoomOwnership<Change, Receipt> {
         const confirmedAt = this.now();
         const renewed = await this.leases.renew(this.roomId, token, this.ttlMs);
         this.checkGeneration(generation);
-        if (renewed !== true || this.now() >= confirmedAt + this.ttlMs) throw new OwnershipError('ROOM_UNAVAILABLE');
+        if (renewed !== true || this.now() >= confirmedAt + this.ttlMs)
+          throw new OwnershipError('ROOM_UNAVAILABLE');
         this.active = {
           grant: Object.freeze({ roomId: this.roomId, ownerToken: token, epoch: claimed.epoch }),
           validUntil: confirmedAt + this.ttlMs,
@@ -164,8 +203,13 @@ export class RoomOwnership<Change, Receipt> {
   }
 
   private validateHead(head: RoomHead): void {
-    if (!Number.isSafeInteger(head.epoch) || head.epoch < 0 ||
-        !Number.isSafeInteger(head.version) || head.version < 0) throw new OwnershipError('ROOM_UNAVAILABLE');
+    if (
+      !Number.isSafeInteger(head.epoch) ||
+      head.epoch < 0 ||
+      !Number.isSafeInteger(head.version) ||
+      head.version < 0
+    )
+      throw new OwnershipError('ROOM_UNAVAILABLE');
   }
 
   renew(): Promise<void> {
@@ -174,8 +218,12 @@ export class RoomOwnership<Change, Receipt> {
       const owner = this.current(generation);
       const startedAt = this.now();
       let renewed: boolean;
-      try { renewed = await this.leases.renew(this.roomId, owner.grant.ownerToken, this.ttlMs); }
-      catch { this.demote('lease_lost'); throw new OwnershipError('OWNERSHIP_LOST'); }
+      try {
+        renewed = await this.leases.renew(this.roomId, owner.grant.ownerToken, this.ttlMs);
+      } catch {
+        this.demote('lease_lost');
+        throw new OwnershipError('OWNERSHIP_LOST');
+      }
       this.checkGeneration(generation);
       if (renewed !== true || this.now() >= startedAt + this.ttlMs) {
         this.demote('lease_lost');
@@ -192,10 +240,12 @@ export class RoomOwnership<Change, Receipt> {
     const proposal = structuredClone(change);
     return this.serial(async () => {
       const owner = this.current(generation);
-      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0) throw new OwnershipError('STATE_CONFLICT');
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0)
+        throw new OwnershipError('STATE_CONFLICT');
       let outcome: WriteOutcome<Receipt>;
-      try { outcome = await this.durable.commit({ ...owner.grant, expectedVersion, change: proposal }); }
-      catch {
+      try {
+        outcome = await this.durable.commit({ ...owner.grant, expectedVersion, change: proposal });
+      } catch {
         // A timeout can hide a committed transaction. Never repeat it blindly,
         // update local state, acknowledge success or publish an unconfirmed event.
         this.demote('uncertain_write');
@@ -211,7 +261,11 @@ export class RoomOwnership<Change, Receipt> {
         throw new OwnershipError('OWNERSHIP_LOST');
       }
       if (outcome.status === 'conflict') throw new OwnershipError('STATE_CONFLICT');
-      if (outcome.status !== 'committed' || !Number.isSafeInteger(outcome.version) || outcome.version <= expectedVersion) {
+      if (
+        outcome.status !== 'committed' ||
+        !Number.isSafeInteger(outcome.version) ||
+        outcome.version <= expectedVersion
+      ) {
         this.demote('invalid_response');
         throw new OwnershipError('TIMEOUT_RETRY');
       }
@@ -223,6 +277,8 @@ export class RoomOwnership<Change, Receipt> {
   release(): Promise<void> {
     const token = this.active?.grant.ownerToken;
     this.demote('released');
-    return this.serial(async () => { if (token) await this.releaseToken(token); });
+    return this.serial(async () => {
+      if (token) await this.releaseToken(token);
+    });
   }
 }

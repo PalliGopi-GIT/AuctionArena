@@ -5,7 +5,8 @@ interface StatRow {
   value: string;
 }
 
-const show = (value: number | null | undefined) => (value === null || value === undefined ? null : String(value));
+const show = (value: number | null | undefined) =>
+  value === null || value === undefined ? null : String(value);
 
 /**
  * Role-appropriate rows, omitting anything the dataset does not supply.
@@ -17,7 +18,9 @@ export function statRows(playerId: string, role: string): StatRow[] {
   const stats: PlayerStats | undefined = statsFor(playerId);
   if (!stats) return [];
   const rows: StatRow[] = [];
-  const add = (label: string, value: string | null) => { if (value !== null) rows.push({ label, value }); };
+  const add = (label: string, value: string | null) => {
+    if (value !== null) rows.push({ label, value });
+  };
 
   const batting = role === 'Batter' || role === 'All-rounder' || role === 'Wicketkeeper';
   const bowling = role === 'Bowler' || role === 'All-rounder';
@@ -51,7 +54,12 @@ export function statRows(playerId: string, role: string): StatRow[] {
  * player grid to keep those tiles small. Keyed on the player ID by the caller, so
  * it re-renders whenever the current lot changes.
  */
-export function PlayerStatsPanel({ playerId, role, variant = 'compact', caption }: {
+export function PlayerStatsPanel({
+  playerId,
+  role,
+  variant = 'compact',
+  caption,
+}: {
   playerId: string;
   role: string;
   variant?: 'live' | 'compact';
@@ -61,7 +69,7 @@ export function PlayerStatsPanel({ playerId, role, variant = 'compact', caption 
   if (!rows.length) return null;
   const grid = (
     <dl className="player-stats-grid">
-      {rows.map(row => (
+      {rows.map((row) => (
         <div key={row.label}>
           <dt>{row.label}</dt>
           <dd>{row.value}</dd>
@@ -72,7 +80,11 @@ export function PlayerStatsPanel({ playerId, role, variant = 'compact', caption 
 
   if (variant === 'live') {
     return (
-      <div className="player-stats player-stats--live" aria-live="polite" aria-label={`${caption ?? 'Player'} IPL career statistics`}>
+      <div
+        className="player-stats player-stats--live"
+        aria-live="polite"
+        aria-label={`${caption ?? 'Player'} IPL career statistics`}
+      >
         <div className="player-stats-heading">
           <span>IPL career stats</span>
           <span className="tag">{role}</span>
@@ -85,7 +97,9 @@ export function PlayerStatsPanel({ playerId, role, variant = 'compact', caption 
 
   return (
     <details className="player-stats">
-      <summary>Career stats <span className="tag">IPL</span></summary>
+      <summary>
+        Career stats <span className="tag">IPL</span>
+      </summary>
       {grid}
     </details>
   );

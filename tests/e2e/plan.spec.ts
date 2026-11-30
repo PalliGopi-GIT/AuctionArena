@@ -11,41 +11,61 @@ type Preview = {
   mode: string;
   planVersion: number;
   approved: boolean;
-  counts: { total: number; byTier: Record<string, number>; marquee: number; overseas: number; domestic: number };
-  sets: { name: string; count: number; players: { id: string; name: string; role: string; tier: string }[] }[];
+  counts: {
+    total: number;
+    byTier: Record<string, number>;
+    marquee: number;
+    overseas: number;
+    domestic: number;
+  };
+  sets: {
+    name: string;
+    count: number;
+    players: { id: string; name: string; role: string; tier: string }[];
+  }[];
 };
 
 async function planOf(page: Page, code: string) {
-  return page.evaluate(async code => {
-    const response = await fetch(`/api/rooms/${code}/plan`, { headers: { Authorization: 'Bearer ' + localStorage.getItem('aa-token') } });
+  return page.evaluate(async (code) => {
+    const response = await fetch(`/api/rooms/${code}/plan`, {
+      headers: { Authorization: 'Bearer ' + localStorage.getItem('aa-token') },
+    });
     return { status: response.status, body: await response.json() };
   }, code);
 }
 
-const orderOf = (plan: Preview) => plan.sets.flatMap(set => set.players.map(player => player.id));
+const orderOf = (plan: Preview) => plan.sets.flatMap((set) => set.players.map((player) => player.id));
 const catalogData = JSON.parse(readFileSync('packages/catalog/src/data/catalog.json', 'utf8')) as Catalog;
 const assetData = JSON.parse(readFileSync('packages/catalog/src/data/assets.json', 'utf8')) as AssetManifest;
 
 async function endInBrowser(page: Page) {
   await page.getByRole('button', { name: 'End auction', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'End auction', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Auction totals' }).getByText('Players signed')).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Auction totals' }).getByText('Players signed'),
+  ).toBeVisible();
 }
 
-test('all catalog photos decode and a failed photo falls back to the demo portrait', async ({ page }, testInfo) => {
+test('all catalog photos decode and a failed photo falls back to the demo portrait', async ({
+  page,
+}, testInfo) => {
   test.setTimeout(120_000);
   const { code } = await create(page, { mode: 'mega' });
   const roomUrl = `**/api/rooms/${code}`;
   let release: () => void = () => {};
-  const responseGate = new Promise<void>(resolve => { release = resolve; });
-  await page.route(roomUrl, async route => {
+  const responseGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(roomUrl, async (route) => {
     await responseGate;
     await route.continue();
   });
   try {
     await page.reload({ waitUntil: 'commit' });
     await expect(page.getByRole('status').filter({ hasText: 'Opening auction...' })).toBeVisible();
-  } finally { release(); }
+  } finally {
+    release();
+  }
   await expect(page.getByRole('heading', { name: 'Browser auction' })).toBeVisible();
   await page.unroute(roomUrl);
   await page.getByRole('button', { name: 'players', exact: true }).click();
@@ -55,10 +75,10 @@ test('all catalog photos decode and a failed photo falls back to the demo portra
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Auction plan' })).toBeVisible();
   await expect(page.getByText('Review all 32 sets')).toBeVisible();
-  const photos = catalogData.players.filter(player => player.imageStatus === 'bundled');
+  const photos = catalogData.players.filter((player) => player.imageStatus === 'bundled');
   expect(catalogData.players).toHaveLength(250);
   expect(photos).toHaveLength(224);
-  expect(new Set(photos.map(player => player.image)).size).toBe(224);
+  expect(new Set(photos.map((player) => player.image)).size).toBe(224);
   for (const player of catalogData.players) {
     const asset = assetData.players[player.id]!;
     expect(player.imageStatus).toBe(asset.status);
@@ -69,17 +89,26 @@ test('all catalog photos decode and a failed photo falls back to the demo portra
     }
   }
   if (testInfo.project.name === 'desktop') {
-    const failures = await page.evaluate(async paths => {
-      const failures: string[] = [];
-      for (let i = 0; i < paths.length; i += 16) {
-        await Promise.all(paths.slice(i, i + 16).map(async path => {
-          const image = new Image();
-          image.src = path;
-          try { await image.decode(); } catch { failures.push(path); }
-        }));
-      }
-      return failures;
-    }, photos.map(player => player.image!));
+    const failures = await page.evaluate(
+      async (paths) => {
+        const failures: string[] = [];
+        for (let i = 0; i < paths.length; i += 16) {
+          await Promise.all(
+            paths.slice(i, i + 16).map(async (path) => {
+              const image = new Image();
+              image.src = path;
+              try {
+                await image.decode();
+              } catch {
+                failures.push(path);
+              }
+            }),
+          );
+        }
+        return failures;
+      },
+      photos.map((player) => player.image!),
+    );
     expect(failures).toEqual([]);
   }
   const brokenId = photos[0]!.id;
@@ -87,8 +116,10 @@ test('all catalog photos decode and a failed photo falls back to the demo portra
   // Use a fresh context so the aborted request cannot be served from the cache
   // warmed by the decode loop above, and install the abort before the plan renders.
   const brokenContext = await page.context().browser()!.newContext({
-    baseURL: 'http://127.0.0.1:5273', viewport: testInfo.project.use.viewport,
-    isMobile: !!testInfo.project.use.isMobile, hasTouch: !!testInfo.project.use.hasTouch,
+    baseURL: 'http://127.0.0.1:5273',
+    viewport: testInfo.project.use.viewport,
+    isMobile: !!testInfo.project.use.isMobile,
+    hasTouch: !!testInfo.project.use.hasTouch,
   });
   try {
     const broken = await brokenContext.newPage();
@@ -98,8 +129,14 @@ test('all catalog photos decode and a failed photo falls back to the demo portra
     // Reuse the host's local identity, then reopen the waiting room and its plan.
     const token = await page.evaluate(() => localStorage.getItem('aa-token'));
     const user = await page.evaluate(() => localStorage.getItem('aa-user'));
-    await broken.evaluate(([t, u]) => { localStorage.setItem('aa-token', t!); localStorage.setItem('aa-user', u!); }, [token, user]);
-    await broken.route(`**/assets/players/${brokenId}.webp`, route => route.abort());
+    await broken.evaluate(
+      ([t, u]) => {
+        localStorage.setItem('aa-token', t!);
+        localStorage.setItem('aa-user', u!);
+      },
+      [token, user],
+    );
+    await broken.route(`**/assets/players/${brokenId}.webp`, (route) => route.abort());
     await broken.goto(`/?room=${code}`);
     await expect(broken.getByRole('heading', { name: 'Browser auction' })).toBeVisible();
     await broken.getByRole('button', { name: 'Overview', exact: true }).click();
@@ -114,15 +151,25 @@ test('all catalog photos decode and a failed photo falls back to the demo portra
     await brokenRow.scrollIntoViewIfNeeded();
     await expect(brokenRow.locator('img')).toHaveCount(0);
     await expect(brokenRow.locator('.art-initials')).toBeVisible();
-  } finally { await brokenContext.close(); }
+  } finally {
+    await brokenContext.close();
+  }
 });
 
-test('Quick opening set follows approved order and host-ended results survive refresh', async ({ page, browser }, testInfo) => {
+test('Quick opening set follows approved order and host-ended results survive refresh', async ({
+  page,
+  browser,
+}, testInfo) => {
   test.setTimeout(200_000);
   const { code, invite } = await create(page, { mode: 'standard' });
   // Claims happen in the room.
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
-  const guestContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5273', viewport: testInfo.project.use.viewport, isMobile: !!testInfo.project.use.isMobile, hasTouch: !!testInfo.project.use.hasTouch });
+  const guestContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5273',
+    viewport: testInfo.project.use.viewport,
+    isMobile: !!testInfo.project.use.isMobile,
+    hasTouch: !!testInfo.project.use.hasTouch,
+  });
   try {
     const guest = await guestContext.newPage();
     await join(guest, code, invite);
@@ -136,7 +183,9 @@ test('Quick opening set follows approved order and host-ended results survive re
     await expect(page.getByText('Review all 15 sets')).toBeVisible();
     const before = (await planOf(page, code)).body.plan as Preview;
     await page.getByRole('button', { name: 'Regenerate' }).click();
-    await expect.poll(async () => (await planOf(page, code)).body.plan.planVersion).toBeGreaterThan(before.planVersion);
+    await expect
+      .poll(async () => (await planOf(page, code)).body.plan.planVersion)
+      .toBeGreaterThan(before.planVersion);
     const plan = (await planOf(page, code)).body.plan as Preview;
     expect(plan.counts.total).toBe(120);
     await page.getByRole('button', { name: 'Approve & start auction' }).click();
@@ -144,7 +193,7 @@ test('Quick opening set follows approved order and host-ended results survive re
     for (const [index, player] of opening.entries()) {
       await expect(page.locator('.current-player h2')).toHaveText(player.name);
       await expect(guest.locator('.current-player h2')).toHaveText(player.name);
-      if (catalogData.players.find(entry => entry.id === player.id)?.imageStatus === 'bundled') {
+      if (catalogData.players.find((entry) => entry.id === player.id)?.imageStatus === 'bundled') {
         await expect(page.locator('.current-player .player-photo.loaded')).toBeVisible();
         await expect(page.locator('.current-player .player-head')).toBeHidden();
       }
@@ -155,10 +204,14 @@ test('Quick opening set follows approved order and host-ended results survive re
     await endInBrowser(page);
     await expect(guest.locator('.room-status')).toContainText('COMPLETED');
     await page.reload();
-    await expect(page.getByRole('note', { name: 'Auction end reason' })).toContainText('All accepted bids were settled');
+    await expect(page.getByRole('note', { name: 'Auction end reason' })).toContainText(
+      'All accepted bids were settled',
+    );
     const results = (await readRoom(page, code)).body.room;
     expect(results.completion_reason).toBe('HOST_ENDED');
-    expect(results.players.filter((p: { status: string }) => p.status === 'unsold')).toHaveLength(opening.length - 1);
+    expect(results.players.filter((p: { status: string }) => p.status === 'unsold')).toHaveLength(
+      opening.length - 1,
+    );
     await page.getByText('Sold players', { exact: false }).first().click();
     await expect(page.locator('.results-pool').first()).toContainText(opening[0]!.name);
     await expect(page.locator('.results-pool').first().locator('.player-art')).toBeVisible();
@@ -167,18 +220,28 @@ test('Quick opening set follows approved order and host-ended results survive re
     await page.getByRole('button', { name: 'Open squads' }).click();
     await expect(page.locator('.squad-player')).toContainText(opening[0]!.name);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  } finally { await guestContext.close(); }
+  } finally {
+    await guestContext.close();
+  }
 });
 
-test('host previews, regenerates and approves a seeded plan while participants stay order-blind', async ({ page, browser }, testInfo) => {
+test('host previews, regenerates and approves a seeded plan while participants stay order-blind', async ({
+  page,
+  browser,
+}, testInfo) => {
   test.setTimeout(240_000);
   const { code, invite } = await create(page, { mode: 'standard' });
   // Claim a team in the room first; the plan is reviewed on Overview.
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
-  const guestContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5273', viewport: testInfo.project.use.viewport, isMobile: !!testInfo.project.use.isMobile, hasTouch: !!testInfo.project.use.hasTouch });
+  const guestContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5273',
+    viewport: testInfo.project.use.viewport,
+    isMobile: !!testInfo.project.use.isMobile,
+    hasTouch: !!testInfo.project.use.hasTouch,
+  });
   const guest = await guestContext.newPage();
   const guestErrors: string[] = [];
-  guest.on('pageerror', error => guestErrors.push(error.message));
+  guest.on('pageerror', (error) => guestErrors.push(error.message));
   try {
     await join(guest, code, invite);
     await guest.getByRole('button', { name: /Chennai Super Kings/ }).click();
@@ -192,7 +255,11 @@ test('host previews, regenerates and approves a seeded plan while participants s
     const standard = (await planOf(page, code)).body.plan as Preview;
     expect(standard.ok).toBe(true);
     expect(standard.mode).toBe('standard');
-    expect(standard.counts).toMatchObject({ total: 120, marquee: 26, byTier: { A: 26, B: 35, C: 35, D: 16, E: 8 } });
+    expect(standard.counts).toMatchObject({
+      total: 120,
+      marquee: 26,
+      byTier: { A: 26, B: 35, C: 35, D: 16, E: 8 },
+    });
     expect(standard.sets).toHaveLength(15);
     expect(standard.sets[0]!.name).toBe('Opening Marquee');
     expect(standard.sets[0]!.count).toBeGreaterThanOrEqual(6);
@@ -214,10 +281,12 @@ test('host previews, regenerates and approves a seeded plan while participants s
     const beforeRegenerate = (await planOf(page, code)).body.plan as Preview;
     await page.getByRole('button', { name: 'Regenerate' }).click();
     let regenerated = beforeRegenerate;
-    await expect.poll(async () => {
-      regenerated = (await planOf(page, code)).body.plan as Preview;
-      return regenerated.planVersion;
-    }).toBeGreaterThan(beforeRegenerate.planVersion);
+    await expect
+      .poll(async () => {
+        regenerated = (await planOf(page, code)).body.plan as Preview;
+        return regenerated.planVersion;
+      })
+      .toBeGreaterThan(beforeRegenerate.planVersion);
     expect(orderOf(regenerated)).not.toEqual(orderOf(beforeRegenerate));
     const approvedOrder = orderOf(regenerated);
 
@@ -236,13 +305,18 @@ test('host previews, regenerates and approves a seeded plan while participants s
 
     // Image credits expose the licence gap, and team crests are generated.
     await page.getByRole('button', { name: 'My auctions', exact: true }).first().click();
-    await page.getByRole('button', { name: /Browser auction/ }).first().click();
+    await page
+      .getByRole('button', { name: /Browser auction/ })
+      .first()
+      .click();
     await page.getByText('Image credits').click();
     await expect(page.locator('.image-credits')).toContainText('UNRECORDED');
     await expect(page.locator('.image-credits')).toContainText('owner');
     await expect(page.locator('.teams-grid .team-crest').first()).toBeVisible();
     const crest = page.locator('.teams-grid img.team-crest, .teams-grid .team-crest img').first();
-    await expect.poll(() => crest.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect
+      .poll(() => crest.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+      .toBe(true);
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Auction plan' })).toBeVisible();
 
@@ -259,9 +333,16 @@ test('host previews, regenerates and approves a seeded plan while participants s
     expect(participant.plan).toBeUndefined();
     expect(participant.planPosition).toBeUndefined();
     expect(JSON.stringify(participant)).not.toContain('orderedPlayerIds');
-    expect(participant.planSummary).toMatchObject({ mode: 'standard', total: 120, position: 1, setName: 'Opening Marquee' });
-    const deniedExport = await guest.evaluate(async code => {
-      const response = await fetch(`/api/rooms/${code}/plan/export`, { headers: { Authorization: 'Bearer ' + localStorage.getItem('aa-token') } });
+    expect(participant.planSummary).toMatchObject({
+      mode: 'standard',
+      total: 120,
+      position: 1,
+      setName: 'Opening Marquee',
+    });
+    const deniedExport = await guest.evaluate(async (code) => {
+      const response = await fetch(`/api/rooms/${code}/plan/export`, {
+        headers: { Authorization: 'Bearer ' + localStorage.getItem('aa-token') },
+      });
       return { status: response.status, body: await response.json() };
     }, code);
     expect(deniedExport).toMatchObject({ status: 403, body: { code: 'HOST_ONLY' } });
@@ -269,7 +350,9 @@ test('host previews, regenerates and approves a seeded plan while participants s
     // Photos come from the bundled static copies; the one placeholder A player
     // uses the initials avatar instead.
     const live = (await readRoom(page, code)).body.room;
-    expect(live.players.filter((player: { imageStatus: string }) => player.imageStatus === 'bundled').length).toBeGreaterThan(100);
+    expect(
+      live.players.filter((player: { imageStatus: string }) => player.imageStatus === 'bundled').length,
+    ).toBeGreaterThan(100);
     const lot = live.players[live.currentPlayerIndex] as { id: string; imageStatus: string };
     const art = page.locator('.current-player .player-art');
     if (lot.imageStatus === 'bundled') {
@@ -277,7 +360,10 @@ test('host previews, regenerates and approves a seeded plan while participants s
       await expect(art.locator('img')).toHaveAttribute('loading', 'eager');
     } else await expect(art.locator('.art-initials')).toBeVisible();
     await page.screenshot({ path: `${directory}/${testInfo.project.name}-live-bidding.png`, fullPage: true });
-    await guest.screenshot({ path: `${directory}/${testInfo.project.name}-participant-live.png`, fullPage: true });
+    await guest.screenshot({
+      path: `${directory}/${testInfo.project.name}-participant-live.png`,
+      fullPage: true,
+    });
 
     // Bid through the whole opening set, alternating real browser bids.
     const openingCount = regenerated.sets[0]!.count;
@@ -297,7 +383,11 @@ test('host previews, regenerates and approves a seeded plan while participants s
     await expect(page.locator('.room-status')).toContainText('LIVE');
     const afterOpening = (await readRoom(page, code)).body.room;
     const openingIds = new Set(approvedOrder.slice(0, openingCount));
-    expect(afterOpening.players.filter((player: { id: string; status: string }) => openingIds.has(player.id)).every((player: { status: string }) => player.status === 'sold')).toBe(true);
+    expect(
+      afterOpening.players
+        .filter((player: { id: string; status: string }) => openingIds.has(player.id))
+        .every((player: { status: string }) => player.status === 'sold'),
+    ).toBe(true);
     expect(afterOpening.planSummary).toMatchObject({ total: 120, setIndex: 1 });
     expect(JSON.stringify((await readRoom(guest, code)).body.room)).not.toContain('orderedPlayerIds');
 
@@ -327,19 +417,31 @@ test('host previews, regenerates and approves a seeded plan while participants s
     expect(afterReload.currentPlayerIndex).toBe(beforeReload.currentPlayerIndex);
     await endInBrowser(page);
     await expect(guest.locator('.room-status')).toContainText('COMPLETED');
-    await expect(page.getByRole('note', { name: 'Auction end reason' })).toContainText('All accepted bids were settled');
+    await expect(page.getByRole('note', { name: 'Auction end reason' })).toContainText(
+      'All accepted bids were settled',
+    );
     expect(guestErrors).toEqual([]);
-  } finally { await guestContext.close(); }
+  } finally {
+    await guestContext.close();
+  }
 });
 
-test('Mega mode previews all 250 players and runs its opening set in approved order', async ({ page, browser }, testInfo) => {
+test('Mega mode previews all 250 players and runs its opening set in approved order', async ({
+  page,
+  browser,
+}, testInfo) => {
   test.setTimeout(240_000);
   const { code, invite } = await create(page, { mode: 'mega' });
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
-  const guestContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5273', viewport: testInfo.project.use.viewport, isMobile: !!testInfo.project.use.isMobile, hasTouch: !!testInfo.project.use.hasTouch });
+  const guestContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5273',
+    viewport: testInfo.project.use.viewport,
+    isMobile: !!testInfo.project.use.isMobile,
+    hasTouch: !!testInfo.project.use.hasTouch,
+  });
   const guest = await guestContext.newPage();
   const guestErrors: string[] = [];
-  guest.on('pageerror', error => guestErrors.push(error.message));
+  guest.on('pageerror', (error) => guestErrors.push(error.message));
   try {
     await join(guest, code, invite);
     await expect(guest.getByRole('button', { name: /Mumbai Indians/ })).toContainText('E2E Host');
@@ -352,7 +454,11 @@ test('Mega mode previews all 250 players and runs its opening set in approved or
     await expect(page.getByText('Review all 32 sets')).toBeVisible();
     const mega = (await planOf(page, code)).body.plan as Preview;
     expect(mega.mode).toBe('mega');
-    expect(mega.counts).toMatchObject({ total: 250, marquee: 26, byTier: { A: 26, B: 45, C: 62, D: 71, E: 46 } });
+    expect(mega.counts).toMatchObject({
+      total: 250,
+      marquee: 26,
+      byTier: { A: 26, B: 45, C: 62, D: 71, E: 46 },
+    });
     expect(mega.sets).toHaveLength(32);
     const order = orderOf(mega);
     expect(new Set(order).size).toBe(250);
@@ -360,7 +466,12 @@ test('Mega mode previews all 250 players and runs its opening set in approved or
     await expect(page.locator('.room-status')).toContainText('LIVE');
     await expect(guest.locator('.room-status')).toContainText('LIVE');
     const participant = (await readRoom(guest, code)).body.room;
-    expect(participant.planSummary).toMatchObject({ mode: 'mega', total: 250, position: 1, setName: 'Opening Marquee' });
+    expect(participant.planSummary).toMatchObject({
+      mode: 'mega',
+      total: 250,
+      position: 1,
+      setName: 'Opening Marquee',
+    });
     expect(JSON.stringify(participant)).not.toContain('orderedPlayerIds');
 
     // The live lots follow the approved order exactly, and both browsers bid.
@@ -380,11 +491,19 @@ test('Mega mode previews all 250 players and runs its opening set in approved or
     const afterOpening = (await readRoom(page, code)).body.room;
     expect(afterOpening.planSummary).toMatchObject({ mode: 'mega', total: 250, setIndex: 1 });
     const openingIds = new Set(order.slice(0, openingCount));
-    expect(afterOpening.players.filter((player: { id: string; status: string }) => openingIds.has(player.id)).every((player: { status: string }) => player.status === 'sold')).toBe(true);
+    expect(
+      afterOpening.players
+        .filter((player: { id: string; status: string }) => openingIds.has(player.id))
+        .every((player: { status: string }) => player.status === 'sold'),
+    ).toBe(true);
     await endInBrowser(page);
     await expect(guest.locator('.room-status')).toContainText('COMPLETED');
     await guest.reload();
-    await expect(guest.getByRole('note', { name: 'Auction end reason' })).toContainText('All accepted bids were settled');
+    await expect(guest.getByRole('note', { name: 'Auction end reason' })).toContainText(
+      'All accepted bids were settled',
+    );
     expect(guestErrors).toEqual([]);
-  } finally { await guestContext.close(); }
+  } finally {
+    await guestContext.close();
+  }
 });

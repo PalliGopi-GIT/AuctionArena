@@ -20,11 +20,14 @@ export interface RoomSummary {
 export function canViewRoom(room: Room | RoomSummary, userId: string | undefined): boolean {
   if (!userId || room.blockedUserIds?.includes(userId)) return false;
   if (!Array.isArray(room.members)) return true;
-  return room.members.some(member => member.id === userId);
+  return room.members.some((member) => member.id === userId);
 }
 
 /** Only the host may delete an ended room; the server repeats this check. */
-export function canDeleteRoom(room: { hostId?: string; role?: 'host' | 'member'; status: string }, userId: string | undefined): boolean {
+export function canDeleteRoom(
+  room: { hostId?: string; role?: 'host' | 'member'; status: string },
+  userId: string | undefined,
+): boolean {
   if (!userId || !isDeletableRoomStatus(room.status as Room['status'])) return false;
   // Worker listings expose a role instead of the host's subject.
   return room.hostId !== undefined ? room.hostId === userId : room.role === 'host';
@@ -39,7 +42,10 @@ export function clearInvitationCache(storage: Pick<Storage, 'length' | 'key' | '
 }
 
 /** Clerk may reload during sign-out, so the previous identity must survive React remounts. */
-export function syncIdentitySession(storage: Pick<Storage, 'length' | 'key' | 'removeItem' | 'getItem' | 'setItem'>, userId: string | undefined): boolean {
+export function syncIdentitySession(
+  storage: Pick<Storage, 'length' | 'key' | 'removeItem' | 'getItem' | 'setItem'>,
+  userId: string | undefined,
+): boolean {
   const previous = storage.getItem('aa-session-identity');
   const changed = !!previous && previous !== userId;
   if (changed) clearInvitationCache(storage);

@@ -25,9 +25,13 @@ export function findDoStatePathProblem({
   if (platform !== 'win32') return null;
   let worst = null;
   for (const className of classNames) {
-    const expected = join(doObjectDirectory(stateRoot, workerName, className), `${OBJECT_ID}${LONGEST_SUFFIX}`);
+    const expected = join(
+      doObjectDirectory(stateRoot, workerName, className),
+      `${OBJECT_ID}${LONGEST_SUFFIX}`,
+    );
     if (expected.length <= maxLength) continue;
-    if (!worst || expected.length > worst.length) worst = { className, path: expected, length: expected.length, limit: maxLength };
+    if (!worst || expected.length > worst.length)
+      worst = { className, path: expected, length: expected.length, limit: maxLength };
   }
   if (!worst) return null;
   return {
@@ -50,11 +54,17 @@ export function stripJsonComments(text) {
     const next = text[index + 1];
     if (quote) {
       output += character;
-      if (character === '\\') { output += next ?? ''; index++; }
-      else if (character === quote) quote = '';
+      if (character === '\\') {
+        output += next ?? '';
+        index++;
+      } else if (character === quote) quote = '';
       continue;
     }
-    if (character === '"') { quote = character; output += character; continue; }
+    if (character === '"') {
+      quote = character;
+      output += character;
+      continue;
+    }
     if (character === '/' && next === '/') {
       while (index < text.length && text[index] !== '\n') index++;
       output += '\n';
@@ -78,7 +88,13 @@ export function durableObjectClasses(config, environmentName) {
   const workerName = environment?.name ?? config.name;
   if (!workerName) throw new Error('Wrangler config has no worker name.');
   const bindings = environment?.durable_objects?.bindings ?? config.durable_objects?.bindings ?? [];
-  const classNames = [...new Set(bindings.map(binding => binding?.class_name).filter(name => typeof name === 'string' && name.length > 0))];
+  const classNames = [
+    ...new Set(
+      bindings
+        .map((binding) => binding?.class_name)
+        .filter((name) => typeof name === 'string' && name.length > 0),
+    ),
+  ];
   if (classNames.length === 0) throw new Error('Wrangler config declares no Durable Object classes.');
   return { workerName, classNames };
 }

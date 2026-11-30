@@ -33,15 +33,27 @@ class FakeSocket implements WebSocketLike {
   sent: string[] = [];
   closed: { code?: number; reason?: string } | null = null;
   attachment: unknown;
-  send(data: string) { this.sent.push(data); }
-  close(code?: number, reason?: string) { this.readyState = 3; this.closed = { code, reason }; }
-  serializeAttachment(value: unknown) { this.attachment = value; }
-  deserializeAttachment() { return this.attachment; }
+  send(data: string) {
+    this.sent.push(data);
+  }
+  close(code?: number, reason?: string) {
+    this.readyState = 3;
+    this.closed = { code, reason };
+  }
+  serializeAttachment(value: unknown) {
+    this.attachment = value;
+  }
+  deserializeAttachment() {
+    return this.attachment;
+  }
 }
 class FakePair {
   0: FakeSocket;
   1: FakeSocket;
-  constructor() { this[0] = new FakeSocket(); this[1] = new FakeSocket(); }
+  constructor() {
+    this[0] = new FakeSocket();
+    this[1] = new FakeSocket();
+  }
 }
 class FakeState implements DurableObjectStateLike {
   readonly storage: DoStorage;
@@ -61,12 +73,18 @@ class FakeState implements DurableObjectStateLike {
     };
     this.storage = {
       sql,
-      transactionSync: callback => this.transaction(callback),
-      setAlarm: async at => { this.alarmAt = at; },
-      deleteAlarm: async () => { this.alarmAt = null; },
+      transactionSync: (callback) => this.transaction(callback),
+      setAlarm: async (at) => {
+        this.alarmAt = at;
+      },
+      deleteAlarm: async () => {
+        this.alarmAt = null;
+      },
       getAlarm: async () => this.alarmAt,
       deleteAll: async () => {
-        const tables = this.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[];
+        const tables = this.db
+          .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+          .all() as { name: string }[];
         for (const table of tables) this.db.exec(`DROP TABLE "${table.name}"`);
         this.alarmAt = null;
       },
@@ -74,23 +92,41 @@ class FakeState implements DurableObjectStateLike {
   }
   private transaction<T>(callback: () => T): T {
     if (this.active) throw new Error('Nested transaction.');
-    this.db.exec('BEGIN IMMEDIATE'); this.active = true;
-    try { const value = callback(); this.db.exec('COMMIT'); return value; }
-    catch (error) { this.db.exec('ROLLBACK'); throw error; }
-    finally { this.active = false; }
+    this.db.exec('BEGIN IMMEDIATE');
+    this.active = true;
+    try {
+      const value = callback();
+      this.db.exec('COMMIT');
+      return value;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    } finally {
+      this.active = false;
+    }
   }
   acceptWebSocket(socket: WebSocketLike, tags: string[] = []) {
-    const fake = socket as FakeSocket; fake.tags = tags; fake.readyState = 1; this.sockets.push(fake);
+    const fake = socket as FakeSocket;
+    fake.tags = tags;
+    fake.readyState = 1;
+    this.sockets.push(fake);
   }
   getWebSockets(tag?: string) {
-    return this.sockets.filter(socket => socket.readyState === 1 && (!tag || socket.tags.includes(tag)));
+    return this.sockets.filter((socket) => socket.readyState === 1 && (!tag || socket.tags.includes(tag)));
   }
-  blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T> { return callback(); }
+  blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T> {
+    return callback();
+  }
 }
 class FakeDirectoryStub implements DurableObjectStubLike {
   requests: Request[] = [];
-  constructor(private handler: (request: Request) => Promise<Response> | Response = () => Response.json({ ok: true })) {}
-  async fetch(request: Request) { this.requests.push(request); return this.handler(request); }
+  constructor(
+    private handler: (request: Request) => Promise<Response> | Response = () => Response.json({ ok: true }),
+  ) {}
+  async fetch(request: Request) {
+    this.requests.push(request);
+    return this.handler(request);
+  }
 }
 class FakeDirectory implements DurableObjectNamespaceLike {
   names: string[] = [];
@@ -98,8 +134,13 @@ class FakeDirectory implements DurableObjectNamespaceLike {
   constructor(handler?: (request: Request) => Promise<Response> | Response) {
     this.stub = new FakeDirectoryStub(handler);
   }
-  idFromName(name: string): DurableObjectIdLike { this.names.push(name); return { toString: () => name }; }
-  get() { return this.stub; }
+  idFromName(name: string): DurableObjectIdLike {
+    this.names.push(name);
+    return { toString: () => name };
+  }
+  get() {
+    return this.stub;
+  }
 }
 class TestRoom extends RoomDurableObject {
   protected upgradeResponse(client: WebSocketLike): Response {
@@ -107,13 +148,23 @@ class TestRoom extends RoomDurableObject {
   }
 }
 function makeSettings(overrides: Partial<Settings> = {}): Settings {
-  return settingsSchema.parse({ teamCount: 2, minSquad: 1, maxSquad: 2, budget: 1000, timerSeconds: 10, resultSeconds: 2, ...overrides });
+  return settingsSchema.parse({
+    teamCount: 2,
+    minSquad: 1,
+    maxSquad: 2,
+    budget: 1000,
+    timerSeconds: 10,
+    resultSeconds: 2,
+    ...overrides,
+  });
 }
 function driverFor(ctx: FakeState): SqlDriver {
   return {
     all: (query, ...bindings) => ctx.storage.sql.exec(query, ...bindings).toArray(),
-    run: (query, ...bindings) => { ctx.storage.sql.exec(query, ...bindings).toArray(); },
-    transaction: callback => ctx.storage.transactionSync(callback),
+    run: (query, ...bindings) => {
+      ctx.storage.sql.exec(query, ...bindings).toArray();
+    },
+    transaction: (callback) => ctx.storage.transactionSync(callback),
   };
 }
 function headers(user: User, code = 'ABCDEF', extra: Record<string, string> = {}) {
@@ -125,26 +176,44 @@ function headers(user: User, code = 'ABCDEF', extra: Record<string, string> = {}
     ...extra,
   };
 }
-function request(path: string, user: User, init: RequestInit = {}, code = 'ABCDEF', extra: Record<string, string> = {}) {
+function request(
+  path: string,
+  user: User,
+  init: RequestInit = {},
+  code = 'ABCDEF',
+  extra: Record<string, string> = {},
+) {
   return new Request(`https://room.test${path}`, {
     ...init,
     headers: { ...headers(user, code, extra), ...(init.headers as Record<string, string> | undefined) },
   });
 }
 async function create(room: RoomDurableObject, user: User = host, body: unknown = makeSettings()) {
-  return room.fetch(request('/api/rooms', user, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  }));
+  return room.fetch(
+    request('/api/rooms', user, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 async function join(room: RoomDurableObject, user: User, inviteToken: string) {
-  return room.fetch(request('/api/rooms/ABCDEF/join', user, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inviteToken }),
-  }));
+  return room.fetch(
+    request('/api/rooms/ABCDEF/join', user, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inviteToken }),
+    }),
+  );
 }
 async function act(room: RoomDurableObject, user: User, action: Action) {
-  return room.fetch(request('/api/rooms/ABCDEF/actions', user, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action),
-  }));
+  return room.fetch(
+    request('/api/rooms/ABCDEF/actions', user, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(action),
+    }),
+  );
 }
 function stateRequest(room: RoomDurableObject, user: User) {
   return room.fetch(request('/api/rooms/ABCDEF', user));
@@ -159,12 +228,16 @@ function inviteRequest(room: RoomDurableObject, user: User) {
   return room.fetch(request('/api/rooms/ABCDEF/invite', user, { method: 'POST' }));
 }
 function authorizeRequest(room: RoomDurableObject, user: User) {
-  return room.fetch(request('/api/rooms/ABCDEF/ws-ticket', user, {}, 'ABCDEF', { 'X-Auction-Operation': 'authorize' }));
+  return room.fetch(
+    request('/api/rooms/ABCDEF/ws-ticket', user, {}, 'ABCDEF', { 'X-Auction-Operation': 'authorize' }),
+  );
 }
 function upgradeRequest(room: RoomDurableObject, user: User, code = 'ABCDEF') {
   return room.fetch(request(`/ws?room=${code}`, user, { headers: { Upgrade: 'websocket' } }, code));
 }
-async function payload(response: Response) { return await response.json() as Record<string, any>; }
+async function payload(response: Response) {
+  return (await response.json()) as Record<string, any>;
+}
 function setup(env: { DIRECTORY?: DurableObjectNamespaceLike } = {}) {
   const db = new DatabaseSync(':memory:');
   const ctx = new FakeState(db);
@@ -185,7 +258,10 @@ function deleteUserRequest(userId: string) {
   });
 }
 function roomDeleteRequest(user: User, extra: Record<string, string> = {}) {
-  return request('/api/rooms/ABCDEF', user, { method: 'DELETE' }, 'ABCDEF', { 'X-Auction-Operation': 'delete-room', ...extra });
+  return request('/api/rooms/ABCDEF', user, { method: 'DELETE' }, 'ABCDEF', {
+    'X-Auction-Operation': 'delete-room',
+    ...extra,
+  });
 }
 function profileRequest(userId: string, name: string) {
   return new Request(`https://room.test/internal/users/${encodeURIComponent(userId)}/profile`, {
@@ -225,9 +301,13 @@ function seedLive(ctx: FakeState, now: number, timerSeconds = 10): Room {
     [host, { id: 'seed-ready-h', type: 'ready' }],
     [guest, { id: 'seed-ready-g', type: 'ready' }],
     [host, { id: 'seed-start', type: 'start' }],
-  ] satisfies [User, Action][]) room = applyAction(room, user.id, action, now);
+  ] satisfies [User, Action][])
+    room = applyAction(room, user.id, action, now);
   const storage = new SqliteRoomStorage(driverFor(ctx));
-  storage.transaction(() => ({ next: { room, inviteHash: 'seed', inviteExpires: now + 86400000, receipts: {} }, result: null }));
+  storage.transaction(() => ({
+    next: { room, inviteHash: 'seed', inviteExpires: now + 86400000, receipts: {} },
+    result: null,
+  }));
   return room;
 }
 
@@ -242,12 +322,27 @@ describe('RoomDurableObject', () => {
     delete (globalThis as unknown as { WebSocketPair?: typeof FakePair }).WebSocketPair;
   });
 
-  it.each([['quick', 80], ['standard', 120], ['mega', 250]] as const)(
-    'runs every %s lot in order and completes a persisted recall round (%i initial lots)', async (mode, total) => {
+  it.each([
+    ['quick', 80],
+    ['standard', 120],
+    ['mega', 250],
+  ] as const)(
+    'runs every %s lot in order and completes a persisted recall round (%i initial lots)',
+    async (mode, total) => {
       const { db, ctx, room } = setup();
       let actor = room;
       try {
-        const created = await create(actor, host, makeSettings({ budget: 8000, maxSquad: 8, maxOverseas: 8, autoAdvance: true, lateExtension: false }));
+        const created = await create(
+          actor,
+          host,
+          makeSettings({
+            budget: 8000,
+            maxSquad: 8,
+            maxOverseas: 8,
+            autoAdvance: true,
+            lateExtension: false,
+          }),
+        );
         expect(created.status).toBe(201);
         expect((await join(actor, guest, (await payload(created)).inviteToken)).status).toBe(200);
         let sequence = 0;
@@ -277,14 +372,25 @@ describe('RoomDurableObject', () => {
         const order = stored().plan!.orderedPlayerIds;
         expect(new Set(order).size).toBe(total);
         for (const [index, id] of order.entries()) {
-          const state = stored(), player = state.players[state.currentPlayerIndex]!;
+          const state = stored(),
+            player = state.players[state.currentPlayerIndex]!;
           expect([state.status, player.id, player.status]).toEqual(['LIVE', id, 'open']);
-          if (index === 0) await send(host, { type: 'bid', amount: player.basePrice, playerId: id, expectedVersion: state.version });
+          if (index === 0)
+            await send(host, {
+              type: 'bid',
+              amount: player.basePrice,
+              playerId: id,
+              expectedVersion: state.version,
+            });
           const settled = await finishLot(state.deadline!);
-          expect(settled.players.find(p => p.id === id)?.status).toBe(index === 0 ? 'sold' : 'unsold');
+          expect(settled.players.find((p) => p.id === id)?.status).toBe(index === 0 ? 'sold' : 'unsold');
           if (index < total - 1) await advance(settled.resultAt!);
         }
-        expect(stored()).toMatchObject({ status: 'RESULT', resultAt: null, recallRound: { status: 'offered' } });
+        expect(stored()).toMatchObject({
+          status: 'RESULT',
+          resultAt: null,
+          recallRound: { status: 'offered' },
+        });
         actor = new TestRoom(ctx);
         const guestView = (await payload(await stateRequest(actor, guest))).room;
         expect(guestView.recallSummary.status).toBe('offered');
@@ -296,7 +402,13 @@ describe('RoomDurableObject', () => {
         const recallIds = order.slice(1);
         expect(stored().recallRound).toMatchObject({ status: 'active', playerIds: recallIds });
         const current = stored().players[stored().currentPlayerIndex]!;
-        const bid = { id: 'recall-purchase', type: 'bid', amount: current.basePrice, playerId: current.id, expectedVersion: stored().version } as const;
+        const bid = {
+          id: 'recall-purchase',
+          type: 'bid',
+          amount: current.basePrice,
+          playerId: current.id,
+          expectedVersion: stored().version,
+        } as const;
         expect((await act(actor, host, bid)).status).toBe(200);
         expect((await act(actor, host, bid)).status).toBe(200);
         const stale = await act(actor, host, { ...bid, id: 'stale-recall-bid' });
@@ -306,7 +418,12 @@ describe('RoomDurableObject', () => {
         expect(activeView.recallSummary).toMatchObject({ status: 'active', position: 1, total: total - 1 });
         actor = new TestRoom(ctx);
         const recovered = (await payload(await stateRequest(actor, host))).room;
-        expect(recovered).toMatchObject({ status: 'PAUSED', currentBid: bid.amount, leadingTeamId: 't1', recallSummary: activeView.recallSummary });
+        expect(recovered).toMatchObject({
+          status: 'PAUSED',
+          currentBid: bid.amount,
+          leadingTeamId: 't1',
+          recallSummary: activeView.recallSummary,
+        });
         expect(stored().players[stored().currentPlayerIndex]?.id).toBe(current.id);
         await send(host, { type: 'resume' });
         for (const id of recallIds) {
@@ -319,15 +436,18 @@ describe('RoomDurableObject', () => {
         const final = (await payload(await stateRequest(actor, host))).room as Room;
         expect(final).toMatchObject({ status: 'COMPLETED', completion_reason: 'POOL_EXHAUSTED' });
         const results = deriveAuctionResults(final);
-        expect(results.sold.map(p => p.id).sort()).toEqual(order.slice(0, 2).sort());
+        expect(results.sold.map((p) => p.id).sort()).toEqual(order.slice(0, 2).sort());
         expect(results.unsold).toHaveLength(total - 2);
         expect(results.unauctioned).toHaveLength(0);
         expect(final.teams[0]!.squad).toHaveLength(2);
         expect(final.teams[0]!.budget + results.totalSpent).toBe(8000);
         const repeated = await act(actor, host, { id: 'second-recall', type: 'start-recall' });
         expect(await payload(repeated)).toMatchObject({ code: 'RECALL_UNAVAILABLE' });
-      } finally { db.close(); }
-    }, 45_000,
+      } finally {
+        db.close();
+      }
+    },
+    45_000,
   );
 
   it('creates one room, returns an invite and serves authorized state', async () => {
@@ -387,7 +507,10 @@ describe('RoomDurableObject', () => {
     expect((await payload(wrong)).room).toBeUndefined();
     const joined = await join(room, guest, inviteToken);
     expect(joined.status).toBe(200);
-    expect((await payload(joined)).room.members.map((member: User) => member.id)).toEqual([host.id, guest.id]);
+    expect((await payload(joined)).room.members.map((member: User) => member.id)).toEqual([
+      host.id,
+      guest.id,
+    ]);
   });
 
   it('applies actions idempotently, rejects reused IDs and stale versions, and returns state with action errors', async () => {
@@ -428,7 +551,13 @@ describe('RoomDurableObject', () => {
       vi.setSystemTime(deadline - remaining);
       await stateRequest(room, host);
       const user = i % 2 ? guest : host;
-      const intent = { id: 'timer-' + i, type: 'bid', amount: nextBid(state()), playerId, expectedVersion: state().version } as const;
+      const intent = {
+        id: 'timer-' + i,
+        type: 'bid',
+        amount: nextBid(state()),
+        playerId,
+        expectedVersion: state().version,
+      } as const;
       const old = deadline;
       expect((await act(room, user, intent)).status).toBe(200);
       deadline = Math.max(old, Date.now() + 10000);
@@ -447,8 +576,8 @@ describe('RoomDurableObject', () => {
     vi.setSystemTime(deadline);
     await room.alarm();
     await room.alarm();
-    expect(state().history.filter(e => e.type === 'sold')).toHaveLength(1);
-    expect(state().teams.flatMap(t => t.squad)).toHaveLength(1);
+    expect(state().history.filter((e) => e.type === 'sold')).toHaveLength(1);
+    expect(state().teams.flatMap((t) => t.squad)).toHaveLength(1);
   });
 
   it('starts an auction, settles on an alarm, advances the next lot and is idempotent on retry', async () => {
@@ -477,7 +606,7 @@ describe('RoomDurableObject', () => {
     expect(next.status).toBe('LIVE');
     expect(next.deadline).toBe(Date.now() + 15000);
     expect(next.currentPlayerIndex).toBe(1);
-    expect(next.history.filter(item => item.type === 'player_open')).toHaveLength(2);
+    expect(next.history.filter((item) => item.type === 'player_open')).toHaveLength(2);
     // The host last heartbeated at now+9000, so the next slot is the absence check before the new deadline.
     expect(ctx.alarmAt).toBe(now + 19001);
   });
@@ -512,7 +641,7 @@ describe('RoomDurableObject', () => {
     const paused = room.storage.read()!.room;
     expect(paused.status).toBe('PAUSED');
     expect(paused.pausedRemaining).toBe(20000);
-    expect(paused.members.every(member => !member.connected)).toBe(true);
+    expect(paused.members.every((member) => !member.connected)).toBe(true);
     expect(ctx.alarmAt).toBeNull();
     vi.setSystemTime(now + 12000);
     expect((await stateRequest(room, host)).status).toBe(200);
@@ -532,7 +661,7 @@ describe('RoomDurableObject', () => {
     expect(room.status).toBe('PAUSED');
     expect(room.pauseReason).toBe('Service restarted; host must resume');
     expect(room.pausedRemaining).toBe(30000);
-    expect(room.members.every(member => !member.connected)).toBe(true);
+    expect(room.members.every((member) => !member.connected)).toBe(true);
     expect(room.history.at(-1)!.text).toBe('Service restarted; host must resume');
     expect(ctx.alarmAt).toBeNull();
   });
@@ -580,7 +709,9 @@ describe('RoomDurableObject', () => {
     expect(left.status).toBe(200);
     expect(await payload(left)).toEqual({ left: true, serverNow: Date.now() });
     expect((await stateRequest(room, guest)).status).toBe(404);
-    expect((await payload(await stateRequest(room, host))).room.members.map((member: User) => member.id)).toEqual([host.id]);
+    expect(
+      (await payload(await stateRequest(room, host))).room.members.map((member: User) => member.id),
+    ).toEqual([host.id]);
   });
 
   it('accepts a hibernating socket, broadcasts snapshots and answers pings', async () => {
@@ -601,7 +732,7 @@ describe('RoomDurableObject', () => {
     server!.readyState = 3;
     await room.webSocketClose(server!, 1000, 'done', true);
     const closed = room.storage.read()!.room;
-    expect(closed.members.find(member => member.id === host.id)!.connected).toBe(false);
+    expect(closed.members.find((member) => member.id === host.id)!.connected).toBe(false);
     expect(closed.history.at(-1)!.type).toBe('disconnected');
   });
 
@@ -616,7 +747,7 @@ describe('RoomDurableObject', () => {
     const before = hostSocket.sent.length;
     const revived = new TestRoom(ctx);
     await revived.ready;
-    expect(revived.storage.read()!.room.members.every(member => member.connected)).toBe(true);
+    expect(revived.storage.read()!.room.members.every((member) => member.connected)).toBe(true);
     await revived.webSocketMessage(guestSocket, JSON.stringify({ type: 'ping', clientSentAt: 7 }));
     expect(hostSocket.sent.length).toBe(before);
     expect(JSON.parse(guestSocket.sent.at(-1)!)).toMatchObject({ type: 'pong', clientSentAt: 7 });
@@ -636,22 +767,34 @@ describe('RoomDurableObject', () => {
 
   it('maps malformed bodies, missing identity and invalid settings to JSON errors', async () => {
     const { room } = setup();
-    const noUser = await room.fetch(new Request('https://room.test/api/rooms', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auction-Room-Code': 'ABCDEF' }, body: '{}',
-    }));
+    const noUser = await room.fetch(
+      new Request('https://room.test/api/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Auction-Room-Code': 'ABCDEF' },
+        body: '{}',
+      }),
+    );
     expect(noUser.status).toBe(403);
     const invalid = await create(room, host, { teamCount: 99 });
     expect(invalid.status).toBe(400);
     expect(await payload(invalid)).toMatchObject({ code: 'INVALID_INPUT' });
-    const badJson = await room.fetch(request('/api/rooms/ABCDEF/actions', host, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
-    }));
+    const badJson = await room.fetch(
+      request('/api/rooms/ABCDEF/actions', host, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{',
+      }),
+    );
     expect(badJson.status).toBe(400);
     expect(await payload(badJson)).toMatchObject({ code: 'INVALID_INPUT' });
     await create(room);
-    const badAction = await room.fetch(request('/api/rooms/ABCDEF/actions', host, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'unknown' }),
-    }));
+    const badAction = await room.fetch(
+      request('/api/rooms/ABCDEF/actions', host, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'unknown' }),
+      }),
+    );
     expect(badAction.status).toBe(400);
     expect(await payload(badAction)).toMatchObject({ code: 'INVALID_INPUT' });
   });
@@ -666,22 +809,22 @@ describe('RoomDurableObject', () => {
     const indexed = JSON.parse(await directory.stub.requests[0]!.text()) as { room: Room; now: number };
     expect(indexed.room.code).toBe('ABCDEF');
     expect(indexed.room.history).toEqual([]);
-    expect(indexed.room.members.map(member => member.id)).toEqual([host.id]);
+    expect(indexed.room.members.map((member) => member.id)).toEqual([host.id]);
     expect(indexed.now).toBe(Date.now());
 
     const { inviteToken } = await payload(created);
     await join(room, guest, inviteToken);
     const joined = JSON.parse(await directory.stub.requests.at(-1)!.text()) as { room: Room };
-    expect(joined.room.members.map(member => member.id)).toEqual([host.id, guest.id]);
+    expect(joined.room.members.map((member) => member.id)).toEqual([host.id, guest.id]);
     expect(joined.room.history).toEqual([]);
     expect(outbox(ctx)).toHaveLength(0);
   });
 
   it('keeps outbox entries through a failed delivery and flushes them after wake', async () => {
     let failing = true;
-    const directory = new FakeDirectory(() => failing
-      ? Response.json({ code: 'SERVICE_ERROR' }, { status: 500 })
-      : Response.json({ ok: true }));
+    const directory = new FakeDirectory(() =>
+      failing ? Response.json({ code: 'SERVICE_ERROR' }, { status: 500 }) : Response.json({ ok: true }),
+    );
     const { ctx, room } = setup({ DIRECTORY: directory });
     expect((await create(room)).status).toBe(201);
     expect(outbox(ctx)).toHaveLength(1);
@@ -696,7 +839,10 @@ describe('RoomDurableObject', () => {
   it('discards a permanently invalid outbox entry instead of blocking later updates', async () => {
     let first = true;
     const directory = new FakeDirectory(() => {
-      if (first) { first = false; return Response.json({ code: 'INVALID_INPUT' }, { status: 400 }); }
+      if (first) {
+        first = false;
+        return Response.json({ code: 'INVALID_INPUT' }, { status: 400 });
+      }
       return Response.json({ ok: true });
     });
     const { ctx, room } = setup({ DIRECTORY: directory });
@@ -717,10 +863,10 @@ describe('RoomDurableObject', () => {
     expect(response.status).toBe(200);
     expect(await payload(response)).toMatchObject({ updated: true, missing: false });
     const stored = room.storage.read()!;
-    expect(stored.room.members.find(member => member.id === guest.id)?.name).toBe('Renamed Guest');
+    expect(stored.room.members.find((member) => member.id === guest.id)?.name).toBe('Renamed Guest');
     expect(stored.room.history.at(-1)).toMatchObject({ type: 'profile_updated', actorId: guest.id });
     const indexed = JSON.parse(await directory.stub.requests.at(-1)!.text()) as { room: Room };
-    expect(indexed.room.members.find(member => member.id === guest.id)?.name).toBe('Renamed Guest');
+    expect(indexed.room.members.find((member) => member.id === guest.id)?.name).toBe('Renamed Guest');
 
     const version = stored.room.version;
     const repeated = await room.fetch(profileRequest(guest.id, 'Renamed Guest'));
@@ -741,11 +887,11 @@ describe('RoomDurableObject', () => {
     expect(response.status).toBe(200);
     expect(await payload(response)).toMatchObject({ removed: false, missing: false });
     const stored = room.storage.read()!;
-    expect(stored.room.members.map(member => member.id)).not.toContain(guest.id);
-    expect(stored.room.members.some(member => member.id.startsWith('deleted_'))).toBe(true);
+    expect(stored.room.members.map((member) => member.id)).not.toContain(guest.id);
+    expect(stored.room.members.some((member) => member.id.startsWith('deleted_'))).toBe(true);
     expect(JSON.stringify(stored)).not.toContain(guest.name);
     const indexed = JSON.parse(await directory.stub.requests.at(-1)!.text()) as { room: Room };
-    expect(indexed.room.members.map(member => member.id)).not.toContain(guest.id);
+    expect(indexed.room.members.map((member) => member.id)).not.toContain(guest.id);
     expect(indexed.room.history).toEqual([]);
   });
 
@@ -760,7 +906,9 @@ describe('RoomDurableObject', () => {
     expect(room.storage.read()).toBeNull();
     expect(directory.stub.requests.at(-1)!.url).toContain('/internal/rooms/ABCDEF/remove');
     expect(JSON.parse(await directory.stub.requests.at(-1)!.text())).toMatchObject({
-      code: 'ABCDEF', version: expect.any(Number), now: expect.any(Number),
+      code: 'ABCDEF',
+      version: expect.any(Number),
+      now: expect.any(Number),
     });
   });
 
@@ -786,9 +934,15 @@ describe('RoomDurableObject', () => {
     expect(room.storage.read()).toBeNull();
     expect(socket.closed).toEqual({ code: 1001, reason: 'Room deleted' });
     expect(ctx.alarmAt).toBeNull();
-    expect(ctx.storage.sql.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").toArray())
-      .toEqual(['room_directory_outbox', 'room_events', 'room_receipts', 'room_schema', 'room_state']
-        .map(name => ({ name })));
+    expect(
+      ctx.storage.sql
+        .exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+        .toArray(),
+    ).toEqual(
+      ['room_directory_outbox', 'room_events', 'room_receipts', 'room_schema', 'room_state'].map((name) => ({
+        name,
+      })),
+    );
     for (const table of ['room_state', 'room_events', 'room_receipts', 'room_directory_outbox']) {
       expect(ctx.storage.sql.exec(`SELECT COUNT(*) AS count FROM ${table}`).toArray()[0]!.count).toBe(0);
     }
@@ -802,7 +956,9 @@ describe('RoomDurableObject', () => {
     const repeated = await room.fetch(roomDeleteRequest(host));
     expect(repeated.status).toBe(200);
     expect(await payload(repeated)).toMatchObject({ deleted: true, alreadyDeleted: true });
-    expect(directory.stub.requests.filter(request => new URL(request.url).pathname.endsWith('/delete'))).toHaveLength(2);
+    expect(
+      directory.stub.requests.filter((request) => new URL(request.url).pathname.endsWith('/delete')),
+    ).toHaveLength(2);
   });
 
   it('refuses deletion by non-hosts, active rooms and untrusted callers without wiping state', async () => {
@@ -825,14 +981,18 @@ describe('RoomDurableObject', () => {
     expect(untrusted.status).toBe(404);
     expect(await payload(untrusted)).toMatchObject({ code: 'ROOM_NOT_FOUND' });
     expect(room.storage.read()).not.toBeNull();
-    expect(directory.stub.requests.some(request => new URL(request.url).pathname.endsWith('/delete'))).toBe(false);
+    expect(directory.stub.requests.some((request) => new URL(request.url).pathname.endsWith('/delete'))).toBe(
+      false,
+    );
   });
 
   it('wipes the room before a directory failure and converges on retry', async () => {
     let failing = true;
-    const directory = new FakeDirectory(() => failing
-      ? Response.json({ code: 'SERVICE_ERROR' }, { status: 500 })
-      : Response.json({ deleted: true, removed: true }));
+    const directory = new FakeDirectory(() =>
+      failing
+        ? Response.json({ code: 'SERVICE_ERROR' }, { status: 500 })
+        : Response.json({ deleted: true, removed: true }),
+    );
     const { room } = setup({ DIRECTORY: directory });
     await create(room);
     expect((await act(room, host, { id: 'close-room', type: 'end' })).status).toBe(200);
@@ -851,11 +1011,18 @@ describe('RoomDurableObject', () => {
 
   it('blocks code reuse until the deletion has written the directory tombstone', async () => {
     let release!: () => void;
-    const gate = new Promise<void>(resolve => { release = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     let tombstoneStarted!: () => void;
-    const started = new Promise<void>(resolve => { tombstoneStarted = resolve; });
-    const directory = new FakeDirectory(async request => {
-      if (new URL(request.url).pathname.endsWith('/delete')) { tombstoneStarted(); await gate; }
+    const started = new Promise<void>((resolve) => {
+      tombstoneStarted = resolve;
+    });
+    const directory = new FakeDirectory(async (request) => {
+      if (new URL(request.url).pathname.endsWith('/delete')) {
+        tombstoneStarted();
+        await gate;
+      }
       return Response.json({ ok: true });
     });
     const { room } = setup({ DIRECTORY: directory });
@@ -897,13 +1064,22 @@ describe('RoomDurableObject', () => {
     expect(preview.plan.sets).toHaveLength(15);
     expect((await room.fetch(request('/api/rooms/ABCDEF/plan', guest))).status).toBe(403);
 
-    const approved = await act(room, host, { id: 'plan-approve', type: 'plan-approve', planVersion: preview.plan.planVersion });
+    const approved = await act(room, host, {
+      id: 'plan-approve',
+      type: 'plan-approve',
+      planVersion: preview.plan.planVersion,
+    });
     expect(approved.status).toBe(200);
     const approvedRoom = (await payload(approved)).room;
     expect(approvedRoom.status).toBe('LIVE');
     expect(approvedRoom.plan).toBeUndefined();
     expect(approvedRoom.planDraft).toBeUndefined();
-    expect(approvedRoom.planSummary).toMatchObject({ mode: 'standard', position: 1, total: 120, remaining: 119 });
+    expect(approvedRoom.planSummary).toMatchObject({
+      mode: 'standard',
+      position: 1,
+      total: 120,
+      remaining: 119,
+    });
     const stored = room.storage.read()!.room;
     expect(stored.plan!.orderedPlayerIds).toHaveLength(120);
     expect(new Set(stored.plan!.orderedPlayerIds).size).toBe(120);

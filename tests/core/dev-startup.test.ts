@@ -27,7 +27,10 @@ describe('normal development startup selects the real Clerk mode', () => {
   });
 
   it('the Clerk launcher disables local profiles and derives the issuer from the key', () => {
-    const config = clerkDevelopmentConfig({ VITE_CLERK_PUBLISHABLE_KEY: PUBLISHABLE, CLERK_SECRET_KEY: SECRET });
+    const config = clerkDevelopmentConfig({
+      VITE_CLERK_PUBLISHABLE_KEY: PUBLISHABLE,
+      CLERK_SECRET_KEY: SECRET,
+    });
     expect(config.env.LOCAL_DEV_AUTH).toBe('false');
     expect(config.env.VITE_CLERK_PUBLISHABLE_KEY).toBe(PUBLISHABLE);
     expect(config.env.CLERK_ISSUER).toBe('https://example-app.clerk.accounts.dev');
@@ -35,13 +38,15 @@ describe('normal development startup selects the real Clerk mode', () => {
 
   it('refuses to start Clerk mode without development keys', () => {
     expect(() => clerkDevelopmentConfig({})).toThrow(/Clerk development keys are required/);
-    expect(() => clerkDevelopmentConfig({ VITE_CLERK_PUBLISHABLE_KEY: PUBLISHABLE })).toThrow(/Clerk development keys are required/);
+    expect(() => clerkDevelopmentConfig({ VITE_CLERK_PUBLISHABLE_KEY: PUBLISHABLE })).toThrow(
+      /Clerk development keys are required/,
+    );
   });
 
   it('a production build without a Clerk key shows a configuration error, not local identities', () => {
     const main = read('apps/web/src/main.tsx');
     // Clerk mode is chosen by the publishable key; local identities are the non-production fallback only.
-    expect(main).toContain("clerkKey?<ClerkProvider");
+    expect(main).toContain('clerkKey?<ClerkProvider');
     expect(main).toContain('import.meta.env.PROD');
     expect(main).toContain('Clerk is not configured for this build.');
   });

@@ -5,10 +5,16 @@ import { create, join, readRoom } from './helpers';
  * Live lot statistics: visible without interaction, correct for each role, and
  * automatically replaced when the current player changes.
  */
-test('live auction shows the current player statistics and updates per player', async ({ page, browser }, testInfo) => {
+test('live auction shows the current player statistics and updates per player', async ({
+  page,
+  browser,
+}, testInfo) => {
   const { code, invite } = await create(page, { mode: 'quick' });
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
-  const other = await browser.newContext({ baseURL: 'http://127.0.0.1:5273', viewport: testInfo.project.use.viewport });
+  const other = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5273',
+    viewport: testInfo.project.use.viewport,
+  });
   const guest = await other.newPage();
   try {
     await join(guest, code, invite);
@@ -44,19 +50,26 @@ test('live auction shows the current player statistics and updates per player', 
       }
 
       if (lot < 3) {
-        await page.getByRole('button', { name: 'Next player' }).click().catch(() => {});
+        await page
+          .getByRole('button', { name: 'Next player' })
+          .click()
+          .catch(() => {});
         // Host pauses a lot automatically after a bid-less countdown; advance via the
         // authoritative action instead so the loop stays deterministic.
         await page.waitForTimeout(400);
         const changed = await expect
-          .poll(async () => (await page.locator('.live-player-layout h2').innerText()) !== name, { timeout: 20_000 })
-          .toBe(true).then(() => true).catch(() => false);
+          .poll(async () => (await page.locator('.live-player-layout h2').innerText()) !== name, {
+            timeout: 20_000,
+          })
+          .toBe(true)
+          .then(() => true)
+          .catch(() => false);
         if (!changed) break;
       }
     }
 
     // Each role present must show its own stat set, and roles must differ.
-    const roles = new Set(seen.map(s => s.role));
+    const roles = new Set(seen.map((s) => s.role));
     expect(seen.length).toBeGreaterThan(1);
     expect(roles.size).toBeGreaterThan(1);
     for (const entry of seen) {
@@ -66,8 +79,10 @@ test('live auction shows the current player statistics and updates per player', 
       else expect(joined).toMatch(/runs|batting avg|strike rate/i);
       // Never render an unavailable statistic as a literal null/undefined.
       const values = await panel.locator('dd').allInnerTexts();
-      expect(values.every(v => v !== 'null' && v !== 'undefined' && v.length > 0)).toBe(true);
+      expect(values.every((v) => v !== 'null' && v !== 'undefined' && v.length > 0)).toBe(true);
     }
     await page.screenshot({ path: `${process.env.AA_EVIDENCE_DIR}/${testInfo.project.name}-live-stats.png` });
-  } finally { await other.close(); }
+  } finally {
+    await other.close();
+  }
 });

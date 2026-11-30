@@ -11,7 +11,7 @@ import type { AuctionMode } from '../../packages/shared/src/domain';
 const modes: AuctionMode[] = ['quick', 'standard', 'mega'];
 const seeds = Array.from({ length: 30 }, (_, index) => `wp-h-seed-${index}`);
 const rules = { teamCount: 8, minSquad: 3, maxSquad: 12, maxOverseas: 4 };
-const byId = new Map(catalog.players.map(player => [player.id, player]));
+const byId = new Map(catalog.players.map((player) => [player.id, player]));
 const expectedSizes: Record<AuctionMode, number> = { quick: 80, standard: 120, mega: 250 };
 
 function plan(mode: AuctionMode, seed: string, planRules = rules) {
@@ -21,7 +21,7 @@ function plan(mode: AuctionMode, seed: string, planRules = rules) {
 }
 
 function rolesOf(ids: readonly string[]) {
-  return ids.map(id => byId.get(id)!.role);
+  return ids.map((id) => byId.get(id)!.role);
 }
 
 describe('WP-H seeded auction planner', () => {
@@ -31,7 +31,7 @@ describe('WP-H seeded auction planner', () => {
         const result = plan(mode, seed);
         expect(result.poolIds).toHaveLength(expectedSizes[mode]);
         expect(new Set(result.poolIds).size).toBe(expectedSizes[mode]);
-        const ordered = result.sets.flatMap(set => set.playerIds);
+        const ordered = result.sets.flatMap((set) => set.playerIds);
         expect(ordered).toHaveLength(expectedSizes[mode]);
         expect(new Set(ordered).size).toBe(expectedSizes[mode]);
         expect([...ordered].sort()).toEqual([...result.poolIds].sort());
@@ -61,8 +61,10 @@ describe('WP-H seeded auction planner', () => {
     const strict = { teamCount: 8, minSquad: 5, maxSquad: 12, maxOverseas: 2 };
     for (const mode of modes) {
       const result = plan(mode, 'wp-h-domestic', strict);
-      const domestic = result.poolIds.filter(id => !byId.get(id)!.overseas);
-      expect(domestic.length).toBeGreaterThanOrEqual(strict.teamCount * (strict.minSquad - strict.maxOverseas));
+      const domestic = result.poolIds.filter((id) => !byId.get(id)!.overseas);
+      expect(domestic.length).toBeGreaterThanOrEqual(
+        strict.teamCount * (strict.minSquad - strict.maxOverseas),
+      );
     }
   });
 
@@ -74,8 +76,8 @@ describe('WP-H seeded auction planner', () => {
         expect(opening.name).toBe('Opening Marquee');
         expect(opening.playerIds.length).toBeGreaterThanOrEqual(6);
         expect(opening.playerIds.length).toBeLessThanOrEqual(8);
-        expect(opening.playerIds.every(id => byId.get(id)!.marquee)).toBe(true);
-        expect(opening.playerIds.every(id => byId.get(id)!.tier === 'A')).toBe(true);
+        expect(opening.playerIds.every((id) => byId.get(id)!.marquee)).toBe(true);
+        expect(opening.playerIds.every((id) => byId.get(id)!.tier === 'A')).toBe(true);
         expect(new Set(rolesOf(opening.playerIds)).size).toBeGreaterThanOrEqual(2);
       }
     }
@@ -88,7 +90,7 @@ describe('WP-H seeded auction planner', () => {
         expect(set.playerIds.length).toBeGreaterThanOrEqual(5);
         expect(set.playerIds.length).toBeLessThanOrEqual(8);
       }
-      expect(new Set(result.sets.map(set => set.name)).size).toBe(result.sets.length);
+      expect(new Set(result.sets.map((set) => set.name)).size).toBe(result.sets.length);
     }
   });
 
@@ -96,7 +98,7 @@ describe('WP-H seeded auction planner', () => {
     for (const mode of modes) {
       for (const seed of seeds) {
         const result = plan(mode, seed);
-        const marqueeSets = result.sets.filter(set => set.playerIds.some(id => byId.get(id)!.marquee));
+        const marqueeSets = result.sets.filter((set) => set.playerIds.some((id) => byId.get(id)!.marquee));
         expect(marqueeSets.length).toBeGreaterThanOrEqual(3);
       }
     }
@@ -109,7 +111,8 @@ describe('WP-H seeded auction planner', () => {
         for (const set of result.sets) {
           const roles = rolesOf(set.playerIds);
           if (new Set(roles).size === 1) continue;
-          let runRole: string | null = null, run = 0;
+          let runRole: string | null = null,
+            run = 0;
           for (const role of roles) {
             run = role === runRole ? run + 1 : 1;
             runRole = role;
@@ -124,9 +127,9 @@ describe('WP-H seeded auction planner', () => {
     for (const mode of modes) {
       const result = plan(mode, 'wp-h-tail');
       const last = result.sets.at(-1)!;
-      const tiers = last.playerIds.map(id => byId.get(id)!.tier);
-      const late = tiers.filter(tier => tier === 'D' || tier === 'E').length;
-      const early = tiers.filter(tier => tier === 'A').length;
+      const tiers = last.playerIds.map((id) => byId.get(id)!.tier);
+      const late = tiers.filter((tier) => tier === 'D' || tier === 'E').length;
+      const early = tiers.filter((tier) => tier === 'A').length;
       expect(late).toBeGreaterThan(0);
       expect(late).toBeGreaterThanOrEqual(early);
     }
@@ -155,7 +158,12 @@ describe('WP-H seeded auction planner', () => {
 });
 
 describe('WP-H plan approval', () => {
-  const settings: Settings = settingsSchema.parse({ teamCount: 8, minSquad: 3, maxSquad: 12, maxOverseas: 4 });
+  const settings: Settings = settingsSchema.parse({
+    teamCount: 8,
+    minSquad: 3,
+    maxSquad: 12,
+    maxOverseas: 4,
+  });
 
   it('persists IDs and boundaries while players stay in catalog order', () => {
     const room = createRoom('ABC123', { id: 'host', name: 'Host' }, settings, 1000);
@@ -175,17 +183,25 @@ describe('WP-H plan approval', () => {
     }
     const last = plan.setBoundaries.at(-1)!;
     expect(last.start + last.count).toBe(120);
-    const catalogOrder = catalog.players.map(player => player.id).filter(id => plan.orderedPlayerIds.includes(id));
-    expect(approved.players!.map(player => player.id)).toEqual(catalogOrder);
+    const catalogOrder = catalog.players
+      .map((player) => player.id)
+      .filter((id) => plan.orderedPlayerIds.includes(id));
+    expect(approved.players!.map((player) => player.id)).toEqual(catalogOrder);
   });
 
   it('derives a summary without exposing the upcoming order', () => {
     const room = createRoom('ABC124', { id: 'host', name: 'Host' }, settings, 1000);
-    const approved = approvePlan(room, catalog, { mode: 'quick', seed: 'wp-h-summary', planVersion: 1 }, 5000, 'host');
+    const approved = approvePlan(
+      room,
+      catalog,
+      { mode: 'quick', seed: 'wp-h-summary', planVersion: 1 },
+      5000,
+      'host',
+    );
     room.plan = approved.plan!;
     room.players = approved.players!;
     room.planPosition = 0;
-    room.players.find(player => player.id === room.plan!.orderedPlayerIds[0]!)!.status = 'open';
+    room.players.find((player) => player.id === room.plan!.orderedPlayerIds[0]!)!.status = 'open';
     const summary = planSummaryFor(room)!;
     expect(summary.mode).toBe('quick');
     expect(summary.setName).toBe('Opening Marquee');

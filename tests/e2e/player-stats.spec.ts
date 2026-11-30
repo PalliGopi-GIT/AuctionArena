@@ -34,5 +34,8 @@ test('player stat panels show role-appropriate figures from the dataset', async 
       expect(value.length).toBeGreaterThan(0);
     }
   }
-  await page.screenshot({ path: `${process.env.AA_EVIDENCE_DIR}/${testInfo.project.name}-player-stats.png`, fullPage: false });
+  await page.screenshot({
+    path: `${process.env.AA_EVIDENCE_DIR}/${testInfo.project.name}-player-stats.png`,
+    fullPage: false,
+  });
 });

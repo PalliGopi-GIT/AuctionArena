@@ -9,7 +9,9 @@ async function ready(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.getByRole('article', { name: 'Player catalog preview' }).locator('img.loaded')).toBeVisible();
+  await expect(
+    page.getByRole('article', { name: 'Player catalog preview' }).locator('img.loaded'),
+  ).toBeVisible();
   await expect(page.getByRole('heading', { name: /Build a squad/ })).toBeVisible();
   // Deterministic capture: no element may hold focus. The skip link is a
   // position:fixed element that moves to top:10px while focused, so a focused
@@ -20,10 +22,12 @@ async function ready(page: Page) {
 
 async function settleFocus(page: Page) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
-  await expect.poll(
-    () => page.evaluate(() => document.activeElement === document.body || document.activeElement === null),
-    { message: 'no element should hold focus before a screenshot' },
-  ).toBe(true);
+  await expect
+    .poll(
+      () => page.evaluate(() => document.activeElement === document.body || document.activeElement === null),
+      { message: 'no element should hold focus before a screenshot' },
+    )
+    .toBe(true);
 }
 
 /** Locator screenshots scroll their element into view; reset so page shots are deterministic. */
@@ -54,7 +58,10 @@ test('overview content stays visually unchanged', async ({ page }, testInfo) => 
   });
   if (testInfo.project.name === 'desktop') {
     await scrollToTop(page);
-    await expect(page).toHaveScreenshot('overview-page-desktop.png', { animations: 'disabled', maxDiffPixels: 0 });
+    await expect(page).toHaveScreenshot('overview-page-desktop.png', {
+      animations: 'disabled',
+      maxDiffPixels: 0,
+    });
     await evidenceShot(page, 'desktop-1440');
   } else {
     await scrollToTop(page);
@@ -88,7 +95,7 @@ test('overview structure and typography remain stable', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Auction Experience' })).toBeVisible();
   await expect(page.locator('.format-grid .format-card')).toHaveCount(3);
   await expect(page.locator('.home-guide li')).toHaveCount(3);
-  const style = await page.locator('.auction-home').evaluate(node => {
+  const style = await page.locator('.auction-home').evaluate((node) => {
     const home = getComputedStyle(node);
     const hero = getComputedStyle(node.querySelector('.cover-copy h1')!);
     const card = getComputedStyle(node.querySelector('.format-grid .format-card')!);

@@ -4,7 +4,7 @@ import { durableObjectClasses, findDoStatePathProblem, stripJsonComments } from 
 
 function argument(name, fallback) {
   const prefix = `--${name}=`;
-  const inline = process.argv.find(value => value.startsWith(prefix));
+  const inline = process.argv.find((value) => value.startsWith(prefix));
   if (inline) return inline.slice(prefix.length);
   const index = process.argv.indexOf(`--${name}`);
   return index === -1 ? fallback : process.argv[index + 1];
@@ -17,7 +17,9 @@ let config;
 try {
   config = JSON.parse(stripJsonComments(readFileSync(configPath, 'utf8')));
 } catch (error) {
-  console.error(`Cannot read Wrangler config ${configPath}: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(
+    `Cannot read Wrangler config ${configPath}: ${error instanceof Error ? error.message : String(error)}`,
+  );
   process.exitCode = 1;
 }
 if (config) {
