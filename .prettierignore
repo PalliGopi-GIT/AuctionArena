@@ -7,3 +7,6 @@ docs/reports/evidence
 **/test-results
 **/*-snapshots
 packages/catalog/src/data
+
+# Owner-reviewed mode contract is kept intact.
+tests/core/auction-modes.test.ts

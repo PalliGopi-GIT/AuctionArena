@@ -31,9 +31,30 @@ jobs:
         if: success() || failure()
         env:
           AA_EVIDENCE_DIR: _internal/ci-a11y
+      - name: Collect failed browser case names
+        if: failure()
+        shell: pwsh
+        run: |
+          $summary = foreach ($result in Get-ChildItem _internal/ci-*/results.json -ErrorAction SilentlyContinue) {
+            function Read-Failures($suite) {
+              foreach ($spec in $suite.specs) {
+                foreach ($case in $spec.tests) {
+                  if ($case.status -eq 'unexpected') {
+                    [pscustomobject]@{ suite = $result.Directory.Name; project = $case.projectName; title = $spec.title }
+                  }
+                }
+              }
+              foreach ($nested in $suite.suites) { Read-Failures $nested }
+            }
+            foreach ($suite in (Get-Content -Raw $result | ConvertFrom-Json).suites) { Read-Failures $suite }
+          }
+          New-Item -ItemType Directory -Force _internal | Out-Null
+          ConvertTo-Json -InputObject @($summary) | Set-Content _internal/failed-cases.json
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: accessibility-findings
-          path: _internal/ci-*/**/*axe.json
+          name: verification-findings
+          path: |
+            _internal/failed-cases.json
+            _internal/ci-*/**/*axe.json
           if-no-files-found: ignore
