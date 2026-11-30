@@ -51,7 +51,7 @@
     "@types/react-dom": "^19.0.0",
     "@types/ws": "^8.5.0",
     "@typescript-eslint/parser": "^8.74.0",
-    "@vitejs/plugin-react": "^4.4.0",
+    "@vitejs/plugin-react": "^6.3.0",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^5.2.0",
     "miniflare": "5.20261113.0-beta",
