@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../../apps/api/src/app';
 import {
@@ -234,7 +235,7 @@ describe('server-derived participant names', () => {
   });
 
   it('projects renamed completed-room owners durably and broadcasts without changing auction state', () => {
-    const directory = mkdtempSync(join(process.cwd(), '.data', 'profile-test-'));
+    const directory = mkdtempSync(join(tmpdir(), 'auctionarena-profile-test-'));
     const path = join(directory, 'db.json');
     try {
       let now = 100000;
