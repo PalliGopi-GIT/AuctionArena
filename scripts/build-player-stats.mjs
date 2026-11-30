@@ -28,8 +28,17 @@ const rows = lines.slice(1).map(line => {
   return cells.slice(0, headers.length).map(cell => cell.replace(/,$/, '').replace(/^"|"$/g, ''));
 });
 
-const num = cell => (cell === undefined || cell === '' ? null : Number(cell));
-const int = cell => (cell === undefined || cell === '' ? null : Number.parseInt(cell, 10));
+function num(cell) {
+  if (cell === undefined || cell.trim() === '') return null;
+  const value = Number(cell);
+  if (!Number.isFinite(value)) throw new Error('Statistics CSV contains an invalid numeric value.');
+  return value;
+}
+function int(cell) {
+  const value = num(cell);
+  if (value !== null && !Number.isSafeInteger(value)) throw new Error('Expected an integer statistic.');
+  return value;
+}
 const str = cell => (cell === undefined || cell === '' ? null : cell);
 
 const stats = {};
