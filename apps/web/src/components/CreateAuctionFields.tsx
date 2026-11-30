@@ -51,7 +51,6 @@ export function CreateAuctionFields({ settings, setSettings }: {
     <fieldset className="settings-group">
       <legend>Room options</legend>
       {([
-        ['lateExtension', 'Extend timer after a late bid'],
         ['autoAdvance', 'Automatically open the next player'],
         ['spectators', 'Allow invited spectators after start'],
       ] as const).map(([key, label]) => <label key={key} className="checkbox"><input type="checkbox"

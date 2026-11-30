@@ -39,7 +39,6 @@ export function SettingsFields({ settings, setSettings, legacy = false }: {
       onChange={e => setSettings({ ...settings, bidIncrement: Number(e.target.value) })}/></label> :
       <p className="fine-print">Bids rise by 10 lakh below 200, by 20 lakh from 200 through 500, and by 25 lakh above 500.</p>}
     {([
-      ['lateExtension','Extend timer after a late bid'],
       ['autoAdvance','Automatically open the next player'],
       ['spectators','Allow invited spectators after start'],
     ] as const).map(([key,label]) => <label key={key} className="checkbox"><input type="checkbox"

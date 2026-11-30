@@ -161,13 +161,21 @@ test('affordability reason, final sales and idempotency survive file recovery; o
     store.join(code, guest, inviteToken);
     const action = (who, type, extra) => store.action(code, who, intent(type, extra));
     action(host, 'claim', { teamId: 't1' }); action(guest, 'claim', { teamId: 't2' }); action(host, 'start');
+    function reachDeadline() {
+      const deadline = store.get(code, host).deadline;
+      now += 5000;
+      store.get(code, host, true);
+      now = deadline;
+      store.sweep();
+      store.get(code, host, true);
+    }
     // A real bidding ladder empties the guest purse on player one.
     for (let amount = 100; amount <= 200; amount += 10) action(amount % 20 === 0 ? guest : host, 'bid', { playerId: 'p1', amount });
-    now += 10000; store.sweep(); store.get(code, host, true);
+    reachDeadline();
     for (let index = 1; index <= 5; index++) {
       action(host, 'next'); const current = store.get(code, host);
       if (index !== 4) action(host, 'bid', { playerId: current.players[index].id, amount: current.players[index].basePrice });
-      now += 10000; store.sweep(); store.get(code, host, true);
+      reachDeadline();
     }
     const finish = intent('next'); store.action(code, host, finish);
     const confirmed = store.get(code, host);

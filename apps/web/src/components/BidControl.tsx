@@ -40,8 +40,6 @@ export function BidControl({ room, userId, connected, serverOffset, busy, onBid 
     }}>
       {busy ? 'Confirming…' : leading ? 'You’re leading' : `Bid ${money(nextBid(room))}`} <Zap size={20} aria-hidden="true" />
     </button>
-    <p id="bid-reason" className="fine-print">{restriction?.message ?? (room.settings.lateExtension
-      ? 'Bids in the final 5 seconds reset the timer to 10 seconds, up to 5 times.'
-      : 'The server confirms every bid before it appears.')}</p>
+    <p id="bid-reason" className="fine-print">{restriction?.message ?? 'An accepted bid inside the last 10 seconds resets the clock to 10.'}</p>
   </>;
 }

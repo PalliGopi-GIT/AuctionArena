@@ -20,11 +20,13 @@ async function guestContext(browser: Parameters<typeof test>[0] extends never ? 
   });
 }
 
-async function startTwoPlayerRoom(page: Page, browser: any, testInfo: any) {
+async function startTwoPlayerRoom(page: Page, browser: any, testInfo: any, observe?: (p: Page) => void) {
+  observe?.(page);
   const { code, invite } = await create(page);
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
   const other = await guestContext(browser, testInfo);
   const guest = await other.newPage();
+  observe?.(guest);
   await join(guest, code, invite);
   await guest.getByRole('button', { name: /Chennai Super Kings/ }).click();
   await page.getByRole('button', { name: 'Start auction', exact: true }).click();
@@ -209,5 +211,38 @@ test('unauthorized actions are rejected without mutating the room', async ({ pag
     const after = (await readRoom(page, code)).body.room;
     expect(after.status).toBe(before.status);
     expect(after.version).toBe(before.version);
+  } finally { await other.close(); }
+});
+
+test('two bidders receive each late deadline and recover it after refresh', async ({ page, browser }, info) => {
+  const observed = new Map<Page, Set<number>>();
+  const observe = (p: Page) => {
+    const deadlines = new Set<number>();
+    observed.set(p, deadlines);
+    p.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
+      const frame = JSON.parse(payload.toString());
+      if (frame.room?.deadline) deadlines.add(frame.room.deadline);
+    }));
+  };
+  const { code, guest, other } = await startTwoPlayerRoom(page, browser, info, observe);
+  try {
+    let deadline = (await readRoom(page, code)).body.room.deadline;
+    for (const bidder of [guest, page]) {
+      await expect.poll(() => deadline - Date.now(), { timeout: 15000 }).toBeLessThan(7000);
+      await bidder.getByRole('button', { name: /^Bid / }).click();
+      await expect.poll(async () => (await readRoom(page, code)).body.room.deadline).toBeGreaterThan(deadline);
+      const room = (await readRoom(page, code)).body.room;
+      const bid = room.history.filter((e: { type: string }) => e.type === 'bid').at(-1);
+      deadline = room.deadline;
+      expect(deadline).toBe(bid.at + 10000);
+      for (const frames of observed.values()) await expect.poll(() => frames.has(deadline)).toBe(true);
+    }
+    await guest.reload();
+    await expect(guest.locator('.room-status')).toContainText('Connected');
+    expect((await readRoom(guest, code)).body.room.deadline).toBe(deadline);
+    await expect(page.locator('.room-status')).toContainText('RESULT', { timeout: 16000 });
+    const final = (await readRoom(guest, code)).body.room;
+    expect(final.history.filter((e: { type: string }) => e.type === 'sold')).toHaveLength(1);
+    expect(final.teams[0].squad).toHaveLength(1);
   } finally { await other.close(); }
 });

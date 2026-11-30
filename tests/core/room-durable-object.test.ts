@@ -1,4 +1,5 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextBid } from '../../packages/shared/src/domain';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import type { Settings } from '../../packages/shared/src/index';
 import { settingsSchema, type Action } from '../../packages/shared/src/index';
@@ -413,6 +414,43 @@ describe('RoomDurableObject', () => {
     expect(await payload(stale)).toMatchObject({ code: 'STALE_VERSION' });
   });
 
+  it('persists each accepted late reset, ignores duplicates and obsolete alarms, and settles once', async () => {
+    const { ctx, room } = setup();
+    await room.ready;
+    const now = Date.now();
+    const initial = seedLive(ctx, now, 10);
+    const state = () => room.storage.read()!.room;
+    expect(initial.deadline).toBe(now + 15000);
+    const playerId = initial.players[initial.currentPlayerIndex]!.id;
+    let deadline = initial.deadline!;
+    for (let i = 0; i < 8; i++) {
+      const remaining = i === 0 ? 13000 : i === 1 ? 2000 : 4000;
+      vi.setSystemTime(deadline - remaining);
+      await stateRequest(room, host);
+      const user = i % 2 ? guest : host;
+      const intent = { id: 'timer-' + i, type: 'bid', amount: nextBid(state()), playerId, expectedVersion: state().version } as const;
+      const old = deadline;
+      expect((await act(room, user, intent)).status).toBe(200);
+      deadline = Math.max(old, Date.now() + 10000);
+      expect(state().deadline).toBe(deadline);
+      vi.setSystemTime(Date.now() + 100);
+      expect((await act(room, user, intent)).status).toBe(200);
+      expect((await act(room, user, { ...intent, id: 'stale-' + i })).status).toBe(400);
+      expect(state().deadline).toBe(deadline);
+      if (i === 1) {
+        vi.setSystemTime(old);
+        await room.alarm();
+        expect(state().status).toBe('LIVE');
+        expect(state().deadline).toBe(deadline);
+      }
+    }
+    vi.setSystemTime(deadline);
+    await room.alarm();
+    await room.alarm();
+    expect(state().history.filter(e => e.type === 'sold')).toHaveLength(1);
+    expect(state().teams.flatMap(t => t.squad)).toHaveLength(1);
+  });
+
   it('starts an auction, settles on an alarm, advances the next lot and is idempotent on retry', async () => {
     const { ctx, room } = setup();
     await room.ready;
@@ -420,8 +458,8 @@ describe('RoomDurableObject', () => {
     seedLive(ctx, now, 10);
     vi.setSystemTime(now + 9000);
     expect((await stateRequest(room, host)).status).toBe(200);
-    expect(ctx.alarmAt).toBe(now + 10000);
-    vi.setSystemTime(now + 11000);
+    expect(ctx.alarmAt).toBe(now + 15000);
+    vi.setSystemTime(now + 16000);
     const before = room.storage.read()!.room.version;
     await room.alarm();
     const settled = room.storage.read()!.room;
@@ -433,10 +471,11 @@ describe('RoomDurableObject', () => {
     await room.alarm();
     expect(room.storage.read()!.room.version).toBe(version);
     expect(room.storage.read()!.room.status).toBe('RESULT');
-    vi.setSystemTime(now + 14000);
+    vi.setSystemTime(now + 18500);
     await room.alarm();
     const next = room.storage.read()!.room;
     expect(next.status).toBe('LIVE');
+    expect(next.deadline).toBe(Date.now() + 15000);
     expect(next.currentPlayerIndex).toBe(1);
     expect(next.history.filter(item => item.type === 'player_open')).toHaveLength(2);
     // The host last heartbeated at now+9000, so the next slot is the absence check before the new deadline.
@@ -448,7 +487,9 @@ describe('RoomDurableObject', () => {
     await room.ready;
     const now = Date.now();
     seedLive(ctx, now, 10);
-    vi.setSystemTime(now + 11000);
+    vi.setSystemTime(now + 8000);
+    await stateRequest(room, host);
+    vi.setSystemTime(now + 16000);
     await room.alarm();
     const settled = room.storage.read()!.room;
     expect(settled.status).toBe('RESULT');

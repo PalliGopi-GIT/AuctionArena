@@ -68,6 +68,9 @@ describe('room storage port and legacy parity',()=>{
    act(h,f,f.guest,bid); // retained receipt wins over the now-stale expected version
    act(h,f,f.host,{id:'pause1',type:'pause'});
    act(h,f,f.host,{id:'resume1',type:'resume'});
+   f.advance(5000);
+   f.reference.get(f.code,f.host,true);
+   h.storage.transaction(entry=>{entry!.room.members.find(member=>member.id===f.host.id)!.lastSeen=f.clock();return {next:entry,result:undefined};});
    f.advance(10000);sweep(h,f);
    act(h,f,f.host,{id:'next1',type:'next'});
    act(h,f,f.host,{id:'end1',type:'end'});
@@ -213,7 +216,7 @@ describe('room storage port and legacy parity',()=>{
   f.reference.action(f.code,f.host,{id:'start',type:'start',expectedVersion:f.reference.get(f.code,f.host).version});
   f.reference.action(f.code,f.guest,{id:'bid1',type:'bid',playerId:'p1',amount:100,expectedVersion:f.reference.get(f.code,f.guest).version});
   const before=JSON.parse(readFileSync(f.path,'utf8')).rooms[f.code] as StoredRoom;
-  f.advance(10000);
+  f.advance(before.room.deadline! - f.clock());
   const expected=new LocalRoomStore(f.path,f.clock).get(f.code,f.host);
   expect(expected.status).toBe('RESULT');expect(expected.players[0]!.status).toBe('sold');
   const path=join(directory(),'room.sqlite'),first=sqlite(path);save(first.storage,before);first.driver.close();
