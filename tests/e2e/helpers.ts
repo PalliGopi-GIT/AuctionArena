@@ -5,44 +5,26 @@ export async function login(page: Page, name: string) {
   await page.getByRole('button', { name: 'Continue locally' }).click();
 }
 
-/**
- * Create a room through the mode-based form. Purse, squad size, nationality
- * limits, pool and timer are fixed by the mode, so only team count and lobby
- * options are adjustable there.
- *
- * Tests that need an exact purse/squad/timer (bid mechanics, affordability,
- * heartbeat deadlines) ask for a legacy room instead: the API still accepts a
- * custom no-mode settings object, which is what those assertions target.
- */
+export async function retainedRoom(page: Page, project: string) {
+  const fixture = JSON.parse(process.env.AA_E2E_RETAINED_ROOMS!)[project];
+  await page.goto('/');
+  await page.evaluate(({ user, token }) => {
+    localStorage.setItem('aa-user', JSON.stringify(user));
+    localStorage.setItem('aa-token', token);
+  }, fixture);
+  await page.goto(`/?room=${fixture.code}`);
+  await expect(page.getByRole('heading', { name: 'Browser auction' })).toBeVisible();
+  return { code: String(fixture.code), invite: String(fixture.invite) };
+}
+
 export async function create(page: Page, options: {
   mode?: 'quick' | 'standard' | 'mega'; teams?: number; timer?: number;
-  spectators?: boolean; budget?: number; maxSquad?: number; overseas?: number;
+  spectators?: boolean;
 } = {}) {
-  const legacy = options.budget !== undefined || options.maxSquad !== undefined || options.overseas !== undefined;
   await page.goto('/');
   await page.getByRole('button', { name: 'Create an auction', exact: true }).click();
   await login(page, 'E2E Host');
   await expect(page.getByLabel('Room name', { exact: true })).toBeFocused();
-
-  if (legacy) {
-    const settings = {
-      name: 'Browser auction', teamCount: options.teams ?? 2, budget: options.budget ?? 2000,
-      minSquad: 1, maxSquad: options.maxSquad ?? 2, maxOverseas: options.overseas ?? 2,
-      timerSeconds: options.timer ?? 10, lateExtension: false, autoAdvance: false,
-      resultSeconds: 5, spectators: options.spectators ?? true, bidIncrement: 10,
-    };
-    const created = await page.evaluate(async settings => {
-      const response = await fetch('/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('aa-token') }, body: JSON.stringify(settings) });
-      return { status: response.status, body: await response.json() };
-    }, settings);
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
-    const code = created.body.room.code as string;
-    const invite = created.body.inviteToken as string;
-    await page.evaluate(([c, t]) => sessionStorage.setItem('invite-' + c, t as string), [code, invite]);
-    await page.goto(`/?room=${code}`);
-    await expect(page.getByRole('heading', { name: 'Browser auction' })).toBeVisible();
-    return { code, invite };
-  }
 
   await page.getByLabel('Room name', { exact: true }).fill('Browser auction');
   if (options.mode) {
@@ -51,7 +33,6 @@ export async function create(page: Page, options: {
   }
   await page.getByLabel('Number of teams').fill(String(options.teams ?? 2));
   await page.getByLabel('Allow invited spectators after start').setChecked(options.spectators ?? true);
-  await page.getByLabel('Extend timer after a late bid').uncheck();
   await page.getByLabel('Automatically open the next player').uncheck();
   await page.getByRole('button', { name: 'Review settings' }).click();
   await expect(page.getByRole('heading', { name: 'Your arena, at a glance.' })).toBeFocused();

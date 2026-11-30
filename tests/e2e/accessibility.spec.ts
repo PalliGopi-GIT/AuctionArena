@@ -26,7 +26,6 @@ test('accessibility scans cover auction screens and dialogs', async ({ page, bro
   await page.getByLabel('Room name', { exact: true }).fill('Browser auction');
   await page.getByLabel('Number of teams').fill('2');
   await page.getByLabel('Automatically open the next player').uncheck();
-  await page.getByLabel('Extend timer after a late bid').uncheck();
   await scan('create-settings');
   await page.getByRole('button', { name: 'Review settings' }).click();
   await scan('create-review');
@@ -105,7 +104,7 @@ test('keyboard navigation, modal isolation, target sizes and narrow reflow work'
   await page.getByRole('button', { name: 'players', exact: true }).click();
   await expect(page.getByRole('button', { name: 'players', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('searchbox', { name: 'Search player or country' })).toBeVisible();
-  await page.getByLabel('Search player or country').fill('Arjun');
+  await page.getByLabel('Search player or country').fill('KL Rahul');
   await expect(page.locator('.player-tile')).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'Skip to main content' })).not.toBeInViewport();
   await page.screenshot({ path: `${directory}/${testInfo.project.name}-narrow-player-pool.png`, fullPage: true });

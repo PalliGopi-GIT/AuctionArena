@@ -1,11 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { create, currentLot, join, login, money, readRoom } from './helpers';
+import { create, currentLot, join, login, money, readRoom, retainedRoom } from './helpers';
 
 test('two browsers complete a sale, recover, remove/block and reopen results', async ({ page, browser }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  // Legacy room: this test pins an exact purse (₹2,000) and result timing.
-  const { code, invite } = await create(page, { budget: 2000 });
+  const { code, invite } = await create(page, { mode: 'quick' });
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
   const guestContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5273', viewport: testInfo.project.use.viewport, isMobile: !!testInfo.project.use.isMobile, hasTouch: !!testInfo.project.use.hasTouch });
   const guest = await guestContext.newPage();
@@ -29,7 +28,7 @@ test('two browsers complete a sale, recover, remove/block and reopen results', a
     await expect(page.locator('.room-status')).toContainText('RESULT', { timeout: 20_000 });
     await expect(guest.locator('.room-status')).toContainText('RESULT');
     const sold = (await readRoom(page, code)).body.room;
-    expect(sold.teams[1].budget).toBe(2000 - lot.basePrice);
+    expect(sold.teams[1].budget).toBe(6000 - lot.basePrice);
     expect(sold.teams[1].squad).toEqual([{ playerId: lot.id, price: lot.basePrice }]);
     await guestContext.setOffline(true);
     await expect(guest.locator('.room-status')).toContainText('Reconnecting');
@@ -53,10 +52,10 @@ test('two browsers complete a sale, recover, remove/block and reopen results', a
     await expect(page.locator('.room-status')).toContainText('COMPLETED');
     await expect(page.getByLabel('Auction end reason')).toContainText('The host ended the auction');
     await expect(page.getByLabel('Auction totals')).toContainText(money(lot.basePrice));
-    await expect(page.locator('.results-team').filter({ hasText: 'Chennai' })).toContainText(money(2000 - lot.basePrice));
+    await expect(page.locator('.results-team').filter({ hasText: 'Chennai' })).toContainText(money(6000 - lot.basePrice));
     await page.reload();
     await expect(page.getByLabel('Auction totals')).toContainText(money(lot.basePrice));
-    await expect(page.locator('.results-team').filter({ hasText: 'Chennai' })).toContainText(money(2000 - lot.basePrice));
+    await expect(page.locator('.results-team').filter({ hasText: 'Chennai' })).toContainText(money(6000 - lot.basePrice));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `${process.env.AA_EVIDENCE_DIR ?? 'docs/reports/evidence/WP1-E2E'}/${testInfo.project.name}-results.png`, fullPage: true });
     expect(errors).toEqual([]);
@@ -217,7 +216,7 @@ test('clipboard denial provides selectable links with keyboard focus and clears 
 
 test('host heartbeat expiry pauses an accepted bid until the host reconnects and resumes', async ({ page, browser }, testInfo) => {
   test.setTimeout(100000);
-  const { code, invite } = await create(page, { timer: 30, budget: 2000 });
+  const { code, invite } = await create(page, { mode: 'quick' });
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
   const guestContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5273', viewport: testInfo.project.use.viewport, isMobile: !!testInfo.project.use.isMobile, hasTouch: !!testInfo.project.use.hasTouch });
   const guest = await guestContext.newPage();
@@ -254,14 +253,14 @@ test('host heartbeat expiry pauses an accepted bid until the host reconnects and
     expect(resumed.deadline - Date.now()).toBeLessThanOrEqual(paused.pausedRemaining);
     await expect(guest.locator('.room-status')).toContainText('RESULT', { timeout: 35000 });
     const sold = (await readRoom(guest, code)).body.room;
-    expect(sold.teams[1].budget).toBe(2000 - lot.basePrice);
+    expect(sold.teams[1].budget).toBe(6000 - lot.basePrice);
     expect(sold.teams[1].squad).toEqual([{ playerId: lot.id, price: lot.basePrice }]);
     expect(sold.history.filter((event: { type: string }) => event.type === 'sold')).toHaveLength(1);
   } finally { await page.context().setOffline(false); await guestContext.close(); }
 });
 
 for (const allowed of [true, false]) test(`late invited spectator is ${allowed ? 'read-only and receives results' : 'denied when spectators are disabled'}`, async ({ page, browser }, testInfo) => {
-  const { code, invite } = await create(page, { timer: 60, spectators: allowed, budget: 2000 });
+  const { code, invite } = await create(page, { mode: 'quick', spectators: allowed });
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
   const participantContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5273' });
   const spectatorContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5273', viewport: testInfo.project.use.viewport, isMobile: !!testInfo.project.use.isMobile, hasTouch: !!testInfo.project.use.hasTouch });
@@ -301,7 +300,7 @@ for (const allowed of [true, false]) test(`late invited spectator is ${allowed ?
     const final = (await readRoom(spectator, code)).body.room;
     expect(final.members).toHaveLength(3);
     expect(final.teams.map((team: { ownerId: string }) => team.ownerId).filter(Boolean)).toHaveLength(2);
-    expect(final.teams[1].budget).toBe(2000 - lot.basePrice);
+    expect(final.teams[1].budget).toBe(6000 - lot.basePrice);
     await spectator.reload();
     await expect(spectator.getByLabel('Auction totals')).toContainText(money(lot.basePrice));
     await spectator.screenshot({ path: `${process.env.AA_EVIDENCE_DIR ?? 'docs/reports/evidence/WP1-ROOM-RESILIENCE'}/${testInfo.project.name}-spectator-results.png`, fullPage: true });
@@ -310,7 +309,7 @@ for (const allowed of [true, false]) test(`late invited spectator is ${allowed ?
 
 test('depleted purses disable bids and finish with an affordability reason', async ({ page, browser }, testInfo) => {
   test.setTimeout(120_000);
-  const { code, invite } = await create(page, { budget: 200, maxSquad: 8 });
+  const { code, invite } = await retainedRoom(page, testInfo.project.name);
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
   const guestContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5273', viewport: testInfo.project.use.viewport, isMobile: !!testInfo.project.use.isMobile, hasTouch: !!testInfo.project.use.hasTouch });
   const guest = await guestContext.newPage();
@@ -329,6 +328,7 @@ test('depleted purses disable bids and finish with an affordability reason', asy
     expect(state.teams.map((team: { budget: number }) => team.budget)).toEqual([0, 200]);
     await page.getByRole('button', { name: 'Next player' }).click();
     await expect(guest.locator('.room-status')).toContainText('LIVE');
+    await expect(page.getByRole('button', { name: /^Bid / })).toBeDisabled();
     await guest.getByRole('button', { name: /^Bid / }).click();
     await expect(page.locator('.room-status')).toContainText('RESULT', { timeout: 20_000 });
     state = (await readRoom(page, code)).body.room;

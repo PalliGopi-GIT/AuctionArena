@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export default async function setup() {
+  let retainedRooms: string | undefined;
   const children: ChildProcess[] = [];
   const directory = process.env.AA_EVIDENCE_DIR ?? 'docs/reports/evidence/WP1-E2E';
   const log = `${directory}/servers.log`;
@@ -31,6 +32,12 @@ export default async function setup() {
         env: { ...process.env, API_PORT: '3101', VITE_CLERK_PUBLISHABLE_KEY: '', CLERK_SECRET_KEY: '' },
       });
       children.push(child);
+      if (args.some(arg => arg === 'scripts/e2e-api.mjs')) {
+        child.on('message', message => {
+          const seed = message as { type?: string; fixtures?: unknown };
+          if (seed.type === 'retained-rooms') retainedRooms = JSON.stringify(seed.fixtures);
+        });
+      }
       child.stdout?.on('data', chunk => appendFileSync(log, chunk));
       child.stderr?.on('data', chunk => appendFileSync(log, chunk));
       let spawnError: Error | undefined;
@@ -44,6 +51,8 @@ export default async function setup() {
         await delay(200);
       }
     }
+    if (!retainedRooms) throw new Error('Isolated retained rooms were not initialized.');
+    process.env.AA_E2E_RETAINED_ROOMS = retainedRooms;
     return stop;
   } catch (error) {
     await stop();

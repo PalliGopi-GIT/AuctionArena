@@ -241,7 +241,8 @@ test('host previews, regenerates and approves a seeded plan while participants s
     await expect(page.locator('.image-credits')).toContainText('UNRECORDED');
     await expect(page.locator('.image-credits')).toContainText('owner');
     await expect(page.locator('.teams-grid .team-crest').first()).toBeVisible();
-    await expect(page.locator('.teams-grid .team-crest').first()).not.toBeEmpty();
+    const crest = page.locator('.teams-grid img.team-crest, .teams-grid .team-crest img').first();
+    await expect.poll(() => crest.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Auction plan' })).toBeVisible();
 
