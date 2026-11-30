@@ -397,7 +397,8 @@ export class LocalRoomStore extends EventEmitter {
       const changed = !member.connected;
       member.lastSeen = this.clock();
       member.connected = true;
-      if (changed) event(room, this.clock(), 'connected', `${member.name} reconnected.`, user.id);
+      if (changed)
+        event(room, this.clock(), 'connected', `${member.name} reconnected.`, user.id, { presence: true });
       this.commit(next);
       if (changed) this.emit('room', room);
     }
@@ -412,7 +413,7 @@ export class LocalRoomStore extends EventEmitter {
       code = randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
     } while (this.db.rooms[code]);
     const token = randomBytes(32).toString('base64url');
-    const room = createRoom(code, user, settings, this.clock());
+    const room = createRoom(code, user, settings, this.clock(), randomBytes(32).toString('hex'));
     const next = structuredClone(this.db);
     next.rooms[code] = {
       room,

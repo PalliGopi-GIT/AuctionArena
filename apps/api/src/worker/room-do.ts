@@ -149,7 +149,7 @@ function heartbeat(room: Room, user: User, now: number, presence?: ReadonlyMap<s
   if (!member) throw new RuleError('ROOM_NOT_FOUND', PRIVATE_ROOM_MESSAGE);
   if (!member.connected) {
     member.connected = true;
-    event(room, now, 'connected', `${member.name} reconnected.`, user.id);
+    event(room, now, 'connected', `${member.name} reconnected.`, user.id, { presence: true });
   }
   member.lastSeen = now;
 }
@@ -508,7 +508,7 @@ export class RoomDurableObject {
       now = Date.now();
     const room = this.storage.transaction((entry) => {
       if (entry) return { next: entry, result: null };
-      const created = createRoom(code, user, settings, now);
+      const created = createRoom(code, user, settings, now, randomToken());
       this.enqueueDirectory('upsert', created);
       return {
         next: { room: created, inviteHash, inviteExpires: now + INVITE_TTL_MS, receipts: {} },
@@ -1080,7 +1080,9 @@ export class RoomDurableObject {
       if (!member || !member.connected) return { next: entry, result: false };
       member.connected = false;
       member.lastSeen = now;
-      event(entry.room, now, 'disconnected', `${member.name} disconnected.`, member.id);
+      event(entry.room, now, 'disconnected', `${member.name} disconnected.`, member.id, {
+        presence: true,
+      });
       return { next: entry, result: true };
     });
     if (changed) {

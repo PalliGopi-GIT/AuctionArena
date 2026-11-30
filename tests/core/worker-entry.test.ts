@@ -121,6 +121,41 @@ describe('Cloudflare Worker entry', () => {
     expect(room.names).toEqual([]);
   });
 
+  it('fails closed when the real Clerk verifier lacks an exact issuer or explicit origins', async () => {
+    const app = createWorkerApp(),
+      room = noopRoom();
+    const cases: Partial<WorkerEnv>[] = [
+      { CLERK_ISSUER: undefined, ALLOWED_ORIGINS: 'http://127.0.0.1:5173' },
+      { CLERK_ISSUER: '', ALLOWED_ORIGINS: 'http://127.0.0.1:5173' },
+      { CLERK_ISSUER: 'https://issuer.example/path', ALLOWED_ORIGINS: 'http://127.0.0.1:5173' },
+      { CLERK_ISSUER: 'http://issuer.example', ALLOWED_ORIGINS: 'http://127.0.0.1:5173' },
+      { CLERK_ISSUER: 'https://issuer.example', ALLOWED_ORIGINS: undefined },
+    ];
+    for (const overrides of cases) {
+      const response = await app.request('/api/me', { headers: auth() }, environment(room, overrides));
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        code: 'AUTH_NOT_CONFIGURED',
+        message: 'Authentication is not configured.',
+      });
+    }
+    // A wildcard origin is rejected even earlier by the origin-configuration guard.
+    const wildcard = await app.request(
+      '/api/me',
+      { headers: auth() },
+      environment(room, { CLERK_ISSUER: 'https://issuer.example', ALLOWED_ORIGINS: '*' }),
+    );
+    expect(wildcard.status).toBe(503);
+    expect((await wildcard.json()).code).toBe('CONFIGURATION_ERROR');
+    const config = await app.request(
+      '/api/config',
+      {},
+      environment(room, { CLERK_ISSUER: undefined, ALLOWED_ORIGINS: 'http://127.0.0.1:5173' }),
+    );
+    expect(await config.json()).toEqual({ localDevAuth: false, clerkConfigured: false });
+    expect(room.names).toEqual([]);
+  });
+
   it('normalizes the room code before deterministic routing and strips client identity headers', async () => {
     const room = new FakeNamespace((request) =>
       Response.json({
@@ -376,6 +411,27 @@ describe('Cloudflare Worker entry', () => {
       environment(room, { WS_TICKET_SECRET: undefined }),
     );
     expect(unconfigured.status).toBe(503);
+  });
+
+  it('adds safe framing and transport headers to API and asset responses', async () => {
+    const room = noopRoom(),
+      env = environment(room),
+      app = createWorkerApp({ verify });
+    const health = await app.request(new Request('https://worker.test/api/health'), undefined, env);
+    expect(health.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(health.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+    expect(health.headers.get('x-frame-options')).toBe('DENY');
+    expect(health.headers.get('permissions-policy')).toContain('camera=()');
+    expect(health.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(health.headers.get('strict-transport-security')).toBe('max-age=31536000');
+
+    const asset = await app.request(new Request('https://worker.test/'), undefined, env);
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(asset.headers.get('content-security-policy')).toContain("object-src 'none'");
+
+    const local = await app.request(new Request('http://worker.test/api/health'), undefined, env);
+    expect(local.headers.get('strict-transport-security')).toBeNull();
   });
 
   it('serves assets outside the API and never falls through API misses to assets', async () => {

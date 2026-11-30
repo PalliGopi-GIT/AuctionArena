@@ -7,3 +7,11 @@
 - Retained the Windows Durable Object persistence path-length guard and local benchmark tooling.
 - Give every new lot at least 15 seconds and reset the deadline to ten seconds for each accepted late bid.
 - Keep the bid action in view alongside player statistics on both mobile and desktop.
+- Stop presence-only join/leave events from invalidating otherwise current bid actions by tracking `stateVersion` separately from replay `version`.
+- Generate a crypto-random per-room plan ordering seed so two rooms with the same mode and player pool do not approve the same lot sequence.
+- Restrict the `LOCAL DEVELOPMENT BUILD` banner to local identity mode; the global footer keeps the virtual-money notice.
+- Add a shared security-header policy to Worker and Node responses, plus `public/_headers` for the Pages artifact.
+- Fail closed in the Worker when the real Clerk verifier has a missing, empty, HTTP or path-bearing `CLERK_ISSUER`, or no explicit `ALLOWED_ORIGINS`; `@clerk/backend` otherwise skips issuer validation.
+- Align the catalog with the asset manifest: 224 bundled photos, 21 SVG placeholders marked `unconverted`, 5 missing photos; no asset was changed.
+- Upgrade `@hono/node-server` to `2.1.11`; the production dependency audit reports zero vulnerabilities.
+- Add Clerk Production and user-migration guides, refresh deployment/performance documentation, and record the verified release state.

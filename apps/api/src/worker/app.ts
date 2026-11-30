@@ -4,6 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import { settingsSchema } from '../../../../packages/shared/src/index';
+import { withSecurityHeaders } from '../../../../packages/shared/src/http-security';
 import { normalizeProfileName, profileNameError } from '../../../../packages/shared/src/profile-rules';
 import { RuleError } from '../../../../packages/engine/src/index';
 import { allowedOrigins, verifyClerkIdentity } from '../clerk-auth';
@@ -51,6 +52,39 @@ function originsFor(env: WorkerEnv): string[] {
       : DEFAULT_ORIGINS,
   );
 }
+/**
+ * Clerk verification must name the expected issuer. @clerk/backend skips issuer
+ * validation when the issuer is empty, so this guard is required for fail-closed
+ * behaviour in a deployed Worker.
+ */
+function issuerFor(env: WorkerEnv): string {
+  const issuer = env.CLERK_ISSUER?.trim();
+  if (!issuer) throw new Error('CLERK_ISSUER is required.');
+  const url = new URL(issuer);
+  if (url.protocol !== 'https:' || url.origin !== issuer)
+    throw new Error('CLERK_ISSUER must be an exact HTTPS origin.');
+  return issuer;
+}
+/** Deployed Workers must not fall back to the localhost development origins. */
+function explicitOriginsFor(env: WorkerEnv): string[] {
+  const raw = env.ALLOWED_ORIGINS?.trim();
+  if (!raw) throw new Error('ALLOWED_ORIGINS must be set explicitly.');
+  return allowedOrigins(
+    raw
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean),
+  );
+}
+function clerkConfigured(env: WorkerEnv): boolean {
+  try {
+    issuerFor(env);
+    explicitOriginsFor(env);
+    return true;
+  } catch {
+    return false;
+  }
+}
 function generateRoomCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(3));
   return Array.from(bytes)
@@ -62,7 +96,7 @@ const defaultVerify: IdentityVerifier = async (token, env) => {
   const identity = await verifyClerkIdentity(token, {
     secretKey: env.CLERK_SECRET_KEY,
     jwtKey: env.CLERK_JWT_KEY,
-    issuer: env.CLERK_ISSUER,
+    issuer: issuerFor(env),
     authorizedParties: originsFor(env),
   });
   return {
@@ -151,6 +185,10 @@ export function createWorkerApp(options: WorkerAppOptions = {}) {
   };
 
   app.use('*', async (c, next) => {
+    await next();
+    c.res = withSecurityHeaders(c.res, c.req.url);
+  });
+  app.use('*', async (c, next) => {
     const measure = c.env.LOCAL_BID_TIMING === '1';
     const ingress = measure ? Date.now() : 0;
     c.set('requestId', requestId());
@@ -220,9 +258,15 @@ export function createWorkerApp(options: WorkerAppOptions = {}) {
   });
 
   app.get('/api/health', (c) => c.json({ ok: true, mode: 'cloudflare-worker', maxMembers: 20 }));
-  app.get('/api/config', (c) =>
-    c.json({ localDevAuth: false, clerkConfigured: !!(c.env.CLERK_SECRET_KEY || c.env.CLERK_JWT_KEY) }),
-  );
+  app.get('/api/config', (c) => {
+    const hasKey = !!(c.env.CLERK_SECRET_KEY || c.env.CLERK_JWT_KEY);
+    return c.json({
+      localDevAuth: false,
+      // With the real verifier, a key alone is not usable without an exact
+      // issuer and explicit origins; report the effective state.
+      clerkConfigured: hasKey && (!requiresConfig || clerkConfigured(c.env)),
+    });
+  });
 
   app.use('/api/*', async (c, next) => {
     if (PUBLIC_PATHS.has(c.req.path)) return next();
@@ -230,6 +274,9 @@ export function createWorkerApp(options: WorkerAppOptions = {}) {
     if (!authorization?.startsWith('Bearer '))
       return c.json({ code: 'UNAUTHORIZED', message: 'Sign in to continue.' }, 401);
     if (requiresConfig && !c.env.CLERK_SECRET_KEY && !c.env.CLERK_JWT_KEY) {
+      return c.json({ code: 'AUTH_NOT_CONFIGURED', message: 'Authentication is not configured.' }, 503);
+    }
+    if (requiresConfig && !clerkConfigured(c.env)) {
       return c.json({ code: 'AUTH_NOT_CONFIGURED', message: 'Authentication is not configured.' }, 503);
     }
     const measure =

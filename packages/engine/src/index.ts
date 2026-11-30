@@ -30,8 +30,17 @@ export class RuleError extends Error {
 const requireRule = (condition: unknown, code: string, message: string): void => {
   if (!condition) throw new RuleError(code, message);
 };
-export function event(room: Room, now: number, type: string, text: string, actorId?: string) {
+export function event(
+  room: Room,
+  now: number,
+  type: string,
+  text: string,
+  actorId?: string,
+  options: { presence?: boolean } = {},
+) {
+  if (room.stateVersion === undefined) room.stateVersion = room.version;
   room.version++;
+  if (!options.presence) room.stateVersion = room.version;
   room.history.push({
     id: `${room.code}-${room.version}`,
     version: room.version,
@@ -81,7 +90,13 @@ function initialPlayers(settings: Settings): Player[] {
     throw new RuleError('CATALOG_UNAVAILABLE', 'The player catalog could not be prepared for this room.');
   return toRoomPlayers(pool);
 }
-export function createRoom(code: string, user: User, settings: Settings, now: number): Room {
+export function createRoom(
+  code: string,
+  user: User,
+  settings: Settings,
+  now: number,
+  planOrderSeed?: string,
+): Room {
   const errors = settingsErrors(settings);
   requireRule(!errors.length, 'INVALID_SETTINGS', errors.join(' '));
   settings = normalizedSettings(settings);
@@ -110,6 +125,7 @@ export function createRoom(code: string, user: User, settings: Settings, now: nu
     resultAt: null,
     extensions: 0,
     version: 0,
+    stateVersion: 0,
     history: [],
     createdAt: now,
   };
@@ -120,6 +136,7 @@ export function createRoom(code: string, user: User, settings: Settings, now: nu
       catalogVersion: catalog.catalogVersion,
       mode: settings.mode,
       seed: 'initial-' + settings.mode + '-' + auctionModeRules[settings.mode].players,
+      ...(planOrderSeed ? { orderSeed: planOrderSeed } : {}),
       planVersion: 1,
     };
   return room;
@@ -496,6 +513,7 @@ export function applyAction(original: Room, userId: string, action: Action, now:
         catalogVersion: catalog.catalogVersion,
         mode: action.mode,
         seed: seed!,
+        ...(action.orderSeed ? { orderSeed: action.orderSeed } : {}),
         planVersion,
       };
       event(
@@ -527,6 +545,7 @@ export function applyAction(original: Room, userId: string, action: Action, now:
         catalogVersion: catalog.catalogVersion,
         mode: action.mode,
         seed: seed!,
+        ...(action.orderSeed ? { orderSeed: action.orderSeed } : {}),
         planVersion,
       };
       event(

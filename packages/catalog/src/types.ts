@@ -54,6 +54,8 @@ export interface PlanRequest {
   catalog: CatalogPlayer[] | Catalog;
   mode: AuctionMode;
   seed: string;
+  /** Optional independent seed for lot ordering; selection still uses `seed`. */
+  orderSeed?: string;
   rules: PlanRules;
 }
 

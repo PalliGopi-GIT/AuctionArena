@@ -335,7 +335,7 @@ function App({
         const mode = loaded.room.settings.mode ?? 'standard';
         const generated = await api(`/rooms/${candidate.code}/actions`, {
           id: crypto.randomUUID(),
-          expectedVersion: loaded.room.version,
+          expectedVersion: loaded.room.stateVersion ?? loaded.room.version,
           type: 'plan-preview',
           mode,
         });
@@ -479,7 +479,7 @@ function App({
       try {
         const d = await api(`/rooms/${room.code}/actions`, {
           id: crypto.randomUUID(),
-          expectedVersion: roomRef.current?.version,
+          expectedVersion: roomRef.current?.stateVersion ?? roomRef.current?.version,
           type: 'plan-preview',
           mode: room.settings.mode ?? 'standard',
         });
@@ -536,7 +536,7 @@ function App({
     await run(async () => {
       const d = await api(`/rooms/${room.code}/actions`, {
         id: crypto.randomUUID(),
-        expectedVersion: roomRef.current?.version,
+        expectedVersion: roomRef.current?.stateVersion ?? roomRef.current?.version,
         type,
         ...extra,
       });
@@ -696,7 +696,7 @@ function App({
         const type = overviewPlan?.mode === mode ? 'plan-regenerate' : 'plan-preview';
         const d = await api(`/rooms/${target.code}/actions`, {
           id: crypto.randomUUID(),
-          expectedVersion: target.version,
+          expectedVersion: target.stateVersion ?? target.version,
           type,
           mode,
         });
@@ -716,7 +716,7 @@ function App({
       try {
         const d = await api(`/rooms/${target.code}/actions`, {
           id: crypto.randomUUID(),
-          expectedVersion: target.version,
+          expectedVersion: target.stateVersion ?? target.version,
           type: 'plan-regenerate',
           mode: target.settings.mode ?? overviewPlan?.mode ?? 'standard',
         });
@@ -734,7 +734,7 @@ function App({
     await run(async () => {
       const d = await api(`/rooms/${target.code}/actions`, {
         id: crypto.randomUUID(),
-        expectedVersion: target.version,
+        expectedVersion: target.stateVersion ?? target.version,
         type: 'plan-approve',
         planVersion: overviewPlan.planVersion,
       });
@@ -1030,7 +1030,7 @@ function App({
         )}
         {screen === 'room' && room && canViewRoom(room, who?.id) && (
           <main id="main-content" tabIndex={-1} className="workspace arena">
-            <div className="local-banner">LOCAL DEVELOPMENT BUILD · VIRTUAL MONEY ONLY</div>
+            {localAuth && <div className="local-banner">LOCAL DEVELOPMENT BUILD · VIRTUAL MONEY ONLY</div>}
             <div className="arena-heading">
               <div>
                 <span className="eyebrow">

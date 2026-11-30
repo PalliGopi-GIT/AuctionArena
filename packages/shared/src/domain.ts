@@ -142,6 +142,8 @@ export interface RoomPlan {
   catalogVersion: string;
   mode: AuctionMode;
   seed: string;
+  /** Server-generated ordering seed; absent on legacy plans. */
+  orderSeed?: string;
   planVersion: number;
   approvedAt: number;
   approvedBy: string;
@@ -160,6 +162,8 @@ export interface PlanDraft {
   catalogVersion: string;
   mode: AuctionMode;
   seed: string;
+  /** Server-generated ordering seed; absent only when a plan predates it. */
+  orderSeed?: string;
   planVersion: number;
 }
 export interface PlanSummary {
@@ -229,6 +233,12 @@ export interface Room {
   resultAt: number | null;
   extensions: number;
   version: number;
+  /**
+   * Revision of authoritative room state. Presence-only events still advance
+   * `version` for history/replay, but never this guard, so a spectator joining
+   * or leaving cannot invalidate an otherwise current action.
+   */
+  stateVersion?: number;
   history: AuctionEvent[];
   historyTruncated?: boolean;
   createdAt: number;

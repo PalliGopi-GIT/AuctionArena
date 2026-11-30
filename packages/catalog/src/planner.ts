@@ -331,7 +331,11 @@ export function planAuction(request: PlanRequest): PlanResult {
       adjustments,
     };
   }
-  const rng = createRng(`${request.seed}:${request.mode}:plan-v1`);
+  const selectionRng = createRng(`${request.seed}:${request.mode}:plan-v1`);
+  // A separate server-generated order seed keeps the mode's player pool stable
+  // while giving each room an independent lot sequence. Without one, ordering
+  // continues the original deterministic stream for legacy plans.
+  const rng = request.orderSeed ? createRng(`${request.orderSeed}:${request.mode}:order-v1`) : selectionRng;
   const counts = countTiers(players);
   let quota: Record<Tier, number>;
   if (request.mode === 'mega') {
@@ -356,7 +360,7 @@ export function planAuction(request: PlanRequest): PlanResult {
       ...selectTier(
         players.filter((player) => player.tier === tier),
         quota[tier],
-        rng,
+        selectionRng,
       ),
     );
   const unique = new Set(selected.map((player) => player.id));

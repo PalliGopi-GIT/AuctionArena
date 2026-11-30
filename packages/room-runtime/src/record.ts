@@ -57,8 +57,18 @@ export function applyStoredAction(
       throw new RuleError('ID_REUSED', 'Action ID was reused with different content.');
     return entry;
   }
-  if (action.expectedVersion !== undefined && action.expectedVersion !== entry.room.version)
-    throw new RuleError('STALE_VERSION', 'The room changed. Review the latest state before trying again.');
+  if (action.expectedVersion !== undefined) {
+    const guard = entry.room.stateVersion;
+    // Reject only when the action missed a state-changing event. Versions after
+    // the last state change differ by presence-only events, including versions
+    // sent by clients that still use the raw room version.
+    const stale =
+      guard === undefined
+        ? action.expectedVersion !== entry.room.version
+        : action.expectedVersion < guard || action.expectedVersion > entry.room.version;
+    if (stale)
+      throw new RuleError('STALE_VERSION', 'The room changed. Review the latest state before trying again.');
+  }
   if (
     action.expectedVersion === undefined &&
     Object.values(entry.receipts).filter((item) => item.expectedVersion === undefined).length >=
@@ -93,7 +103,7 @@ export function advanceRoom(room: Room, now: number, presence?: ReadonlyMap<stri
   for (const member of room.members)
     if (member.connected && now - member.lastSeen > 10000) {
       member.connected = false;
-      event(room, now, 'disconnected', member.name + ' disconnected.', member.id);
+      event(room, now, 'disconnected', member.name + ' disconnected.', member.id, { presence: true });
     }
   const pause = (at: number) => {
     room.pausedRemaining = Math.max(0, room.deadline! - at);

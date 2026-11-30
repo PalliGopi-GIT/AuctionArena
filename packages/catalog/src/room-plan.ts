@@ -44,11 +44,17 @@ export interface ApprovedPlanResult {
 export function approvePlan(
   room: Room,
   catalog: Catalog,
-  draft: { mode: AuctionMode; seed: string; planVersion: number },
+  draft: { mode: AuctionMode; seed: string; orderSeed?: string; planVersion: number },
   now: number,
   approvedBy: string,
 ): ApprovedPlanResult {
-  const result = planAuction({ catalog, mode: draft.mode, seed: draft.seed, rules: room.settings });
+  const result = planAuction({
+    catalog,
+    mode: draft.mode,
+    seed: draft.seed,
+    ...(draft.orderSeed ? { orderSeed: draft.orderSeed } : {}),
+    rules: room.settings,
+  });
   if (!result.ok) return { ok: false, blockedReason: result.blockedReason, adjustments: result.adjustments };
   const ordered = result.sets.flatMap((set) => set.playerIds);
   const selectedIds = new Set(result.poolIds);
@@ -62,6 +68,7 @@ export function approvePlan(
       catalogVersion: catalog.catalogVersion,
       mode: draft.mode,
       seed: draft.seed,
+      ...(draft.orderSeed ? { orderSeed: draft.orderSeed } : {}),
       planVersion: draft.planVersion,
       approvedAt: now,
       approvedBy,
@@ -126,7 +133,13 @@ export function buildPlanPreview(room: Room, catalog: Catalog): PlanPreview {
   if (room.plan) return approvedPreview(room, catalog);
   const draft = room.planDraft;
   if (!draft) throw new Error('No auction plan has been previewed for this room.');
-  const result = planAuction({ catalog, mode: draft.mode, seed: draft.seed, rules: room.settings });
+  const result = planAuction({
+    catalog,
+    mode: draft.mode,
+    seed: draft.seed,
+    ...(draft.orderSeed ? { orderSeed: draft.orderSeed } : {}),
+    rules: room.settings,
+  });
   const byId = new Map(catalog.players.map((player) => [player.id, player]));
   const selected = result.poolIds
     .map((id) => byId.get(id))
@@ -220,8 +233,9 @@ export function planModeLabel(mode: AuctionMode): string {
   return auctionModeLabels[mode];
 }
 
-/** The server injects the seed; the client never chooses it. */
+/** The server injects both seeds; the client never chooses them. */
 export function withPlanSeed(action: Action, seed: () => string): Action {
-  if (action.type === 'plan-preview' || action.type === 'plan-regenerate') return { ...action, seed: seed() };
+  if (action.type === 'plan-preview' || action.type === 'plan-regenerate')
+    return { ...action, seed: seed(), orderSeed: seed() };
   return action;
 }

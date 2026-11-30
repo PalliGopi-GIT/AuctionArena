@@ -62,11 +62,13 @@
     "production": {
       "name": "auctionarena",
       "vars": {
-        // Must be replaced with the production Clerk issuer origin
-        // (https://<your-production-app>.clerk.accounts.dev) before deploying.
-        // Left empty on purpose so the preflight fails instead of running with
-        // the development instance. Empty config fails closed with 503.
+        // Must be the production Frontend API origin, e.g.
+        // https://clerk.<owned-domain>. Production instances do not use a
+        // *.clerk.accounts.dev host. See docs/CLERK-PRODUCTION.md.
+        // Left empty on purpose so a misconfigured deploy fails closed with
+        // 503 instead of accepting development-instance sessions.
         "CLERK_ISSUER": "",
+        // Replace with the exact HTTPS production origin before deploying.
         "ALLOWED_ORIGINS": "https://auctionarena.palligopi1924.workers.dev"
       },
       // Same classes and inherited v1/v2 migrations, but a separate script name

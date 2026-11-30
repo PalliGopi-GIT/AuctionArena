@@ -6,6 +6,7 @@ import { allowedOrigins, verifyClerkIdentity } from './clerk-auth';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
 import { actionSchema, settingsSchema, type User } from '../../../packages/shared/src/index';
+import { withSecurityHeaders } from '../../../packages/shared/src/http-security';
 import { RuleError } from '../../../packages/engine/src/index';
 /**
  * Every room a user creates must run a real catalog pool (Quick/Standard/Mega).
@@ -46,6 +47,10 @@ export function createApp(store: LocalRoomStore, options: AppOptions) {
   }>();
   const tickets = new Map<string, { user: User; code: string; expires: number }>();
   const limits = new Map<string, { at: number; count: number }>();
+  app.use('*', async (c, next) => {
+    await next();
+    c.res = withSecurityHeaders(c.res, c.req.url);
+  });
   app.use('/api/*', cors({ origin: origins }));
   app.use('/api/*', (c, next) =>
     bodyLimit({

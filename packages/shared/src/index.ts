@@ -128,6 +128,7 @@ export const actionSchema = z.discriminatedUnion('type', [
       type: z.literal('plan-preview'),
       mode: z.enum(['quick', 'standard', 'mega']),
       seed: z.string().max(200).optional(),
+      orderSeed: z.string().max(200).optional(),
     })
     .strict(),
   z
@@ -137,6 +138,7 @@ export const actionSchema = z.discriminatedUnion('type', [
       type: z.literal('plan-regenerate'),
       mode: z.enum(['quick', 'standard', 'mega']),
       seed: z.string().max(200).optional(),
+      orderSeed: z.string().max(200).optional(),
     })
     .strict(),
   z
@@ -152,3 +154,4 @@ export type Action = z.infer<typeof actionSchema>;
 
 export * from './domain';
 export * from './bid-rules';
+export * from './http-security';

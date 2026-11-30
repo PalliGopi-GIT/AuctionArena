@@ -2,7 +2,7 @@ import { nextBid } from '../../packages/shared/src/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import type { Settings } from '../../packages/shared/src/index';
-import { settingsSchema, type Action } from '../../packages/shared/src/index';
+import { settingsForMode, settingsSchema, type Action } from '../../packages/shared/src/index';
 import type { Room, User } from '../../packages/shared/src/domain';
 import { applyAction, createRoom } from '../../packages/engine/src/index';
 import { deriveAuctionResults } from '../../packages/results/src/index';
@@ -734,6 +734,86 @@ describe('RoomDurableObject', () => {
     const closed = room.storage.read()!.room;
     expect(closed.members.find((member) => member.id === host.id)!.connected).toBe(false);
     expect(closed.history.at(-1)!.type).toBe('disconnected');
+  });
+
+  it('keeps a bid current when a spectator disconnects and still rejects a stale state revision', async () => {
+    const { ctx, room } = setup();
+    await startAuction(room);
+    expect((await upgradeRequest(room, guest)).status).toBe(101);
+    const guestSocket = (ctx.getWebSockets(guest.id) as FakeSocket[])[0]!;
+    const before = room.storage.read()!.room;
+    const guard = before.stateVersion!;
+    const version = before.version;
+
+    guestSocket.readyState = 3;
+    await room.webSocketClose(guestSocket, 1000, 'left', true);
+    const after = room.storage.read()!.room;
+    expect(after.version).toBeGreaterThan(version);
+    expect(after.stateVersion).toBe(guard);
+    expect(after.members.find((member) => member.id === guest.id)!.connected).toBe(false);
+
+    const player = after.players[after.currentPlayerIndex]!;
+    const accepted = await act(room, host, {
+      id: 'presence-bid',
+      type: 'bid',
+      amount: nextBid(after),
+      playerId: player.id,
+      expectedVersion: guard,
+    });
+    expect(accepted.status).toBe(200);
+    const bid = room.storage.read()!.room;
+    expect(bid.currentBid).toBe(nextBid(after));
+    expect(bid.stateVersion).toBeGreaterThan(guard);
+
+    const stale = await act(room, host, {
+      id: 'presence-bid-stale',
+      type: 'bid',
+      amount: nextBid(bid),
+      playerId: player.id,
+      expectedVersion: guard,
+    });
+    expect(stale.status).toBe(400);
+    expect(await payload(stale)).toMatchObject({ code: 'STALE_VERSION' });
+  });
+
+  it('gives new rooms independent server ordering seeds without changing the mode pool', async () => {
+    const first = setup();
+    const second = setup();
+    const settings = settingsForMode('quick');
+    const firstCreated = await create(first.room, host, settings);
+    const secondCreated = await create(second.room, host, settings);
+    expect(firstCreated.status).toBe(201);
+    expect(secondCreated.status).toBe(201);
+    const one = first.room.storage.read()!.room,
+      two = second.room.storage.read()!.room;
+    expect(one.planDraft!.seed).toBe(two.planDraft!.seed);
+    expect(one.planDraft!.orderSeed).toBeTruthy();
+    expect(two.planDraft!.orderSeed).toBeTruthy();
+    expect(one.planDraft!.orderSeed).not.toBe(two.planDraft!.orderSeed);
+    expect(one.players.map((player) => player.id)).toEqual(two.players.map((player) => player.id));
+
+    for (const [instance, created] of [
+      [first.room, firstCreated],
+      [second.room, secondCreated],
+    ] as const) {
+      const { inviteToken } = await payload(created);
+      expect((await join(instance, guest, inviteToken)).status).toBe(200);
+      for (const action of [
+        { id: 'seq-claim-h', type: 'claim', teamId: 't1' },
+        { id: 'seq-claim-g', type: 'claim', teamId: 't2' },
+      ] satisfies Action[]) {
+        expect((await act(instance, action.id.endsWith('-g') ? guest : host, action)).status).toBe(200);
+      }
+      const approved = await act(instance, host, {
+        id: 'seq-approve',
+        type: 'plan-approve',
+        planVersion: instance.storage.read()!.room.planDraft!.planVersion,
+      });
+      expect(approved.status).toBe(200);
+    }
+    expect(first.room.storage.read()!.room.plan!.orderedPlayerIds).not.toEqual(
+      second.room.storage.read()!.room.plan!.orderedPlayerIds,
+    );
   });
 
   it('survives hibernation with the socket attachment and existing connections', async () => {

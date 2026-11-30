@@ -108,6 +108,11 @@ describe('real Node HTTP adapter compatibility', () => {
       const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
       const health = await fetch(`${base}/api/health`);
       expect(health.status).toBe(200);
+      expect(health.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(health.headers.get('x-frame-options')).toBe('DENY');
+      expect(health.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+      expect(health.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+      expect(health.headers.get('strict-transport-security')).toBeNull();
       expect(await health.json()).toMatchObject({ ok: true, mode: 'single-process-local' });
       const denied = await fetch(`${base}/api/me`);
       expect(denied.status).toBe(401);
