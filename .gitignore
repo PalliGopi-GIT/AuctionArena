@@ -4,7 +4,6 @@ dist/
 !.env.example
 .dev.vars
 .data/
-cdk.out/
 .npm-cache/
 test-results/
 exports/
@@ -31,8 +30,8 @@ exports/
 /NEXT_AGENT_HANDOFF.md
 /PROJECT_STATUS.md
 /AGENTS.md
-/docs/reports/evidence/
-/docs/reports/AUTONOMOUS-*.md
+# Local release records and generated test evidence
+/docs/reports/
 dist-e2e/
 
 # Playwright writes screenshots to a literal "undefined/" folder when

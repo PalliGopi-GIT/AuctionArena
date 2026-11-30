@@ -14,4 +14,7 @@
 - Fail closed in the Worker when the real Clerk verifier has a missing, empty, HTTP or path-bearing `CLERK_ISSUER`, or no explicit `ALLOWED_ORIGINS`; `@clerk/backend` otherwise skips issuer validation.
 - Align the catalog with the asset manifest: 224 bundled photos, 21 SVG placeholders marked `unconverted`, 5 missing photos; no asset was changed.
 - Upgrade `@hono/node-server` to `2.1.11`; the production dependency audit reports zero vulnerabilities.
-- Add Clerk Production and user-migration guides, refresh deployment/performance documentation, and record the verified release state.
+- Add Clerk Production and user-migration guides, and refresh deployment and performance documentation.
+- Remove internal release records from the published tree and keep them in the ignored local archive.
+- Replace a machine-specific Windows path in the Durable Object path test with a generic fixture.
+- Remove obsolete AWS environment variables from the example configuration.

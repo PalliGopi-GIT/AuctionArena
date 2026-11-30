@@ -10,10 +10,10 @@ import {
 
 const workerName = 'auctionarena';
 const classNames = ['RoomDurableObject', 'DirectoryDurableObject'];
-// State root measured in the failing Windows reproduction. Appending Wrangler's
-// 64-hex object database name produces a 282-character path.
-const failingRoot =
-  'C:\\Users\\palli\\AppData\\Local\\Temp\\commandcode\\C--Users-palli-OneDrive-Desktop-IPL-AUCTION\\1e45fd2f-9781-4d6a-a247-8ca762a5af6a\\scratchpad\\orig-repro\\brand-new-state';
+// A deeply nested temporary path of the length observed in the Windows
+// reproduction. Appending Wrangler's 64-hex object database name produces a
+// 282-character path.
+const failingRoot = `C:\\Users\\dev\\AppData\\Local\\Temp\\${'x'.repeat(126)}\\state`;
 
 describe('Durable Object state path preflight', () => {
   it('builds the per-object SQLite location used by Wrangler', () => {
