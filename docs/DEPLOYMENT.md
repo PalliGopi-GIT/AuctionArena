@@ -9,7 +9,7 @@
 | Production Worker | `auctionarena` (no deployed URL)                          | Not deployed; `CLERK_ISSUER` empty and fail-closed |
 
 The public Pages build is a **preview**, not a production launch. It still
-contains a development Clerk key and a bundle from before the current audit
+contains a development Clerk key and a bundle from before the current hardening
 fixes. Refreshing it is a separate owner-approved deployment.
 
 ## Components
