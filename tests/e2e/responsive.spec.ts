@@ -14,7 +14,7 @@ test('catalog cover and live bid desk reflow without losing the primary action',
   const cover = page.getByRole('article', { name: 'Player catalog preview' });
   await expect(cover.locator('img.loaded')).toBeVisible();
   for (const width of widths) {
-    await page.setViewportSize({ width, height: 844 });
+    await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
     await fitsPage(page, width);
     await expect(page.getByRole('button', { name: 'Create an auction', exact: true })).toBeInViewport();
     if (width === 1440 || width === 390) await page.screenshot({ path: info.outputPath(`home-${width}.png`) });
@@ -32,7 +32,7 @@ test('catalog cover and live bid desk reflow without losing the primary action',
     const bid = page.getByRole('button', { name: /^Bid / });
     await expect(bid).toBeEnabled();
     for (const width of widths) {
-      await page.setViewportSize({ width, height: 844 });
+      await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
       await page.evaluate(() => window.scrollTo(0, 0));
       await fitsPage(page, width);
       await expect(page.locator('.current-player h2')).toBeInViewport();

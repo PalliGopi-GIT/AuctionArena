@@ -121,7 +121,7 @@ footer { background: #10231c; padding-inline: var(--gutter); }
 .live-player-layout h2 { line-height: 1; letter-spacing: -.02em; margin: 8px 0; }
 .live-player-layout p { margin: 10px 0; color: #ced8cb; }
 .current-player .label { color: #cfddcf; }
-.bid-panel { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto auto auto 1fr auto auto; align-content: start; align-items: start; gap: 4px 12px; text-align: left; }
+.bid-panel { align-self: start; display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto auto auto 1fr auto auto; align-content: start; align-items: start; gap: 4px 12px; text-align: left; }
 .bid-panel .panel-heading { grid-column: 1/-1; margin-bottom: 10px; }
 .bid-panel .panel-heading .eyebrow { text-transform: uppercase; color: var(--lime); }
 .bid-panel .countdown { grid-column: 2; grid-row: 2/5; align-self: start; width: auto; height: auto; min-width: 84px; margin: 0; padding: 5px 0 5px 15px; align-items: flex-end; border: 0; border-left: 1px solid var(--border); border-radius: 0; }
@@ -160,6 +160,7 @@ footer { background: #10231c; padding-inline: var(--gutter); }
   .room-toolbar-actions { flex-wrap: wrap; }
   .arena-toolbar .room-toolbar-actions .text-button { font-size: 11px; padding: 4px 6px; gap: 4px; }
   .auction-grid { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .auction-grid > .bid-panel { order: -1; }
   .current-player, .bid-panel { padding: 14px; }
   .current-player .panel-heading { margin: 0; }
   .live-player-layout { grid-template-columns: minmax(76px,.64fr) minmax(0,1fr); gap: 12px; }
