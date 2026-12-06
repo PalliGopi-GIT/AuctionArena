@@ -6,7 +6,7 @@ export const settingsSchema = z
   .object({
     name: z.string().trim().min(3).max(60).default('Friday Night Auction'),
     mode: z.enum(['quick', 'standard', 'mega']).optional(),
-    teamCount: z.number().int().min(2).max(10).default(4),
+    teamCount: z.number().int().min(2).max(10).default(10),
     budget: z.number().int().min(200).max(20000).default(8000),
     minSquad: z.number().int().min(1).max(11).default(2),
     maxSquad: z.number().int().min(2).max(12).default(8),

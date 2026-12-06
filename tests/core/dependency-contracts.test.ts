@@ -10,7 +10,7 @@ describe('validation contracts across dependency upgrades', () => {
   it('keeps creation defaults, trimmed names and explicit false/zero values', () => {
     expect(settingsSchema.parse({})).toEqual({
       name: 'Friday Night Auction',
-      teamCount: 4,
+      teamCount: 10,
       budget: 8000,
       minSquad: 2,
       maxSquad: 8,

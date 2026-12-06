@@ -80,7 +80,7 @@ export function settingsForMode(mode: AuctionMode, overrides: Partial<Settings> 
   const rules = auctionModeRules[mode];
   return {
     name: 'Friday Night Auction',
-    teamCount: 4,
+    teamCount: 10,
     budget: rules.purse,
     minSquad: rules.squad,
     maxSquad: rules.squad,
