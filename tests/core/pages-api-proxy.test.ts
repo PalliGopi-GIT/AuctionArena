@@ -9,7 +9,11 @@ import { proxyApiRequest as onRequest } from '../../functions/lib/api-proxy';
  */
 function context(
   path: string,
-  { method = 'GET', body = null as string | null, worker = null as { fetch: (r: Request) => Promise<Response> } | null } = {},
+  {
+    method = 'GET',
+    body = null as string | null,
+    worker = null as { fetch: (r: Request) => Promise<Response> } | null,
+  } = {},
 ) {
   const url = 'https://auctionarena.pages.dev' + path;
   const next = vi.fn(async () => new Response('static asset', { status: 200 }));
@@ -26,7 +30,12 @@ function context(
 describe('Pages API proxy', () => {
   it('forwards /api requests to the bound Worker', async () => {
     const seen: Request[] = [];
-    const worker = { fetch: async (request: Request) => { seen.push(request); return new Response('{"ok":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }); } };
+    const worker = {
+      fetch: async (request: Request) => {
+        seen.push(request);
+        return new Response('{"ok":true}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      },
+    };
     const { ctx, next } = context('/api/health', { worker });
     const response = await onRequest(ctx);
     expect(response.status).toBe(200);
@@ -38,9 +47,16 @@ describe('Pages API proxy', () => {
 
   it('preserves method, query string, body and headers', async () => {
     let captured: Request | undefined;
-    const worker = { fetch: async (request: Request) => { captured = request; return new Response('{}', { status: 200 }); } };
+    const worker = {
+      fetch: async (request: Request) => {
+        captured = request;
+        return new Response('{}', { status: 200 });
+      },
+    };
     const { ctx } = context('/api/rooms?afterVersion=7', {
-      method: 'POST', body: JSON.stringify({ name: 'Room' }), worker,
+      method: 'POST',
+      body: JSON.stringify({ name: 'Room' }),
+      worker,
     });
     ctx.request.headers.set('Authorization', 'Bearer test-token');
     ctx.request.headers.set('Content-Type', 'application/json');
@@ -60,7 +76,11 @@ describe('Pages API proxy', () => {
   });
 
   it('serves static pages and the SPA fallback without proxying', async () => {
-    const worker = { fetch: async () => { throw new Error('must not be called'); } };
+    const worker = {
+      fetch: async () => {
+        throw new Error('must not be called');
+      },
+    };
     for (const path of ['/', '/index.html', '/assets/index-abc.js', '/room/ABCDEF']) {
       const { ctx, next } = context(path, { worker });
       const response = await onRequest(ctx);
