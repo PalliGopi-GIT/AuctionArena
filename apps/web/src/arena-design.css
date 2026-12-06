@@ -585,7 +585,14 @@ footer {
   grid-column: 1/-1;
 }
 .bid-panel .bid-action {
-  position: static;
+  /* Keep the primary action reachable no matter how tall the lot column gets.
+     At 768x844 the button previously landed 11 px above the fold, so a slightly
+     different font fallback (Linux CI, or a web font that has not loaded yet)
+     pushed it off-screen. Sticking it to the bottom of the column gives a real
+     margin at every width while leaving the layout otherwise untouched. */
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
   margin: 0;
   min-height: 48px;
 }
@@ -1199,18 +1206,45 @@ footer > span {
 }
 /* Above the phone layout the room chrome stacks in full, so its vertical rhythm
    (not its content, type or panels) is tightened to keep the lot, countdown and
-   bid action on the first screen at every desktop and tablet width. */
+   bid action on the first screen at every desktop and tablet width.
+   At 768x844 the columns were 828 px tall against an 844 px viewport, leaving only
+   ~11 px below the bid action. Reclaiming chrome above and inside the bid desk
+   gives real margin, so a different font fallback cannot push the primary action
+   off-screen. Nothing here changes type sizes, colours or content. */
 @media (min-width: 761px) {
   .workspace.arena {
-    padding-top: clamp(20px, 3vw, 28px);
+    padding-top: clamp(14px, 2vw, 20px);
   }
   .arena-heading h1 {
-    margin-block: 5px 8px;
+    margin-block: 4px 6px;
   }
   .room-invite-bar {
-    margin-block: 0 12px;
+    margin-block: 0 8px;
   }
   .current-set-banner {
-    margin-block: 0 10px;
+    margin-block: 0 8px;
+    padding-block: 8px;
+  }
+  .arena-toolbar {
+    margin-bottom: 16px;
+  }
+  .bid-panel {
+    padding: 16px;
+    gap: 2px 12px;
+  }
+  .bid-panel .countdown {
+    width: 88px;
+    height: 88px;
+    margin: 8px 0;
+  }
+  .bid-panel .countdown b {
+    font-size: 38px;
+  }
+  .bid-panel > .fine-print {
+    margin-top: 2px;
+    line-height: 1.35;
+  }
+  .bid-panel .bid-context {
+    margin-top: 2px;
   }
 }
