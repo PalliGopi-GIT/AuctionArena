@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { proxyApiRequest as onRequest } from '../../functions/lib/api-proxy';
+import {
+  proxyApiRequest as onRequest,
+  proxySocketRequest as onSocketRequest,
+} from '../../functions/lib/api-proxy';
 
 /**
  * auctionarena.pages.dev is a Pages project bound to the Worker as the WORKER
@@ -95,5 +98,83 @@ describe('Pages API proxy', () => {
     expect(response.status).toBe(503);
     expect(response.headers.get('Content-Type')).toBe('application/json');
     expect(JSON.parse(await response.text()).code).toBe('API_UNAVAILABLE');
+  });
+});
+
+function socketContext(
+  path: string,
+  worker: { fetch: (r: Request) => Promise<Response> } | null,
+  headers: Record<string, string> = {},
+) {
+  const url = 'https://auctionarena.pages.dev' + path;
+  const next = vi.fn(async () => new Response('static asset', { status: 200 }));
+  return {
+    next,
+    ctx: {
+      request: new Request(url, { headers }),
+      env: worker ? { WORKER: worker } : {},
+      next,
+    },
+  };
+}
+
+function upgradeResponse(protocol: string): Response {
+  // Node cannot construct a 101 Response; the Worker does, and the proxy must
+  // pass it through untouched. Mirror the room-DO test's cast stub.
+  return {
+    status: 101,
+    headers: new Headers({ 'Sec-WebSocket-Protocol': protocol, Upgrade: 'websocket' }),
+  } as unknown as Response;
+}
+
+describe('Pages WebSocket proxy', () => {
+  it('forwards /ws upgrades to the bound Worker with upgrade headers and ticket subprotocol', async () => {
+    const seen: Request[] = [];
+    const worker = {
+      fetch: async (request: Request) => {
+        seen.push(request);
+        return upgradeResponse('ticket.abc');
+      },
+    };
+    const { ctx, next } = socketContext('/ws?room=ABCDEF', worker, {
+      Connection: 'Upgrade',
+      Upgrade: 'websocket',
+      'Sec-WebSocket-Key': 'test-key',
+      'Sec-WebSocket-Version': '13',
+      'Sec-WebSocket-Protocol': 'ticket.abc',
+    });
+    const response = await onSocketRequest(ctx);
+    expect(response.status).toBe(101);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].url).toBe('https://auctionarena.pages.dev/ws?room=ABCDEF');
+    expect(seen[0].headers.get('Upgrade')).toBe('websocket');
+    expect(seen[0].headers.get('Connection')).toBe('Upgrade');
+    expect(seen[0].headers.get('Sec-WebSocket-Protocol')).toBe('ticket.abc');
+    expect(seen[0].headers.get('Sec-WebSocket-Key')).toBe('test-key');
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('lets the upgrade response through untouched so the subprotocol is negotiated', async () => {
+    const worker = { fetch: async () => upgradeResponse('ticket.abc') };
+    const { ctx } = socketContext('/ws?room=ABCDEF', worker, {
+      Connection: 'Upgrade',
+      Upgrade: 'websocket',
+      'Sec-WebSocket-Protocol': 'ticket.abc',
+    });
+    const response = await onSocketRequest(ctx);
+    expect(response.status).toBe(101);
+    expect(response.headers.get('Sec-WebSocket-Protocol')).toBe('ticket.abc');
+  });
+
+  it('returns a JSON 503 when the Worker binding is missing for /ws', async () => {
+    const { ctx, next } = socketContext('/ws?room=ABCDEF', null, {
+      Connection: 'Upgrade',
+      Upgrade: 'websocket',
+      'Sec-WebSocket-Protocol': 'ticket.abc',
+    });
+    const response = await onSocketRequest(ctx);
+    expect(response.status).toBe(503);
+    expect(JSON.parse(await response.text()).code).toBe('API_UNAVAILABLE');
+    expect(next).not.toHaveBeenCalled();
   });
 });
