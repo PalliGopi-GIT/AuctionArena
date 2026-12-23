@@ -82,6 +82,9 @@ export interface RoomDirectory {
   completeDeletion(userId: string, now: number, removedRooms?: string[]): DeletionJob;
   deletionJob(userId: string): DeletionJob | null;
   isDeleted(userId: string): boolean;
+  /** Atomically reserve a display-name key for a user; false when another user holds it. */
+  claimDisplayName(userId: string, nameKey: string): boolean;
+  releaseDisplayName(userId: string): void;
   exportUser(user: User, now: number): DirectoryExport;
 }
 
@@ -188,6 +191,12 @@ export class SqliteRoomDirectory implements RoomDirectory {
       sql.run(
         'CREATE TABLE IF NOT EXISTS dir_deleted_rooms (code TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL)',
       );
+      // One row per reserved display-name key. The primary key makes a competing
+      // claim fail atomically; a user owns at most one key at a time.
+      sql.run(
+        'CREATE TABLE IF NOT EXISTS dir_profile_names (name_key TEXT PRIMARY KEY, user_id TEXT NOT NULL)',
+      );
+      sql.run('CREATE INDEX IF NOT EXISTS dir_profile_names_user ON dir_profile_names(user_id)');
       sql.run('INSERT OR IGNORE INTO dir_schema (id, version) VALUES (1, ?)', DIRECTORY_SCHEMA_VERSION);
     });
   }
@@ -378,6 +387,22 @@ export class SqliteRoomDirectory implements RoomDirectory {
   isDeleted(userId: string): boolean {
     return !!this.sql.all('SELECT 1 AS present FROM dir_deleted_users WHERE user_id=?', userId)[0];
   }
+  claimDisplayName(userId: string, nameKey: string): boolean {
+    if (!userId || !nameKey) return false;
+    return this.sql.transaction(() => {
+      if (this.isDeleted(userId)) return false;
+      const row = this.sql.all('SELECT user_id FROM dir_profile_names WHERE name_key=?', nameKey)[0];
+      if (row) return String(row.user_id) === userId;
+      this.sql.run('DELETE FROM dir_profile_names WHERE user_id=?', userId);
+      this.sql.run('INSERT INTO dir_profile_names (name_key, user_id) VALUES (?, ?)', nameKey, userId);
+      return true;
+    });
+  }
+  releaseDisplayName(userId: string): void {
+    this.sql.transaction(() => {
+      this.sql.run('DELETE FROM dir_profile_names WHERE user_id=?', userId);
+    });
+  }
   private jobRow(userId: string): DeletionJob | null {
     const row = this.sql.all('SELECT * FROM dir_deletion_jobs WHERE user_id=?', userId)[0];
     if (!row) return null;
@@ -408,6 +433,8 @@ export class SqliteRoomDirectory implements RoomDirectory {
         userId,
         now,
       );
+      // Access ends immediately on request, so the display name is free again.
+      this.sql.run('DELETE FROM dir_profile_names WHERE user_id=?', userId);
       if (existing)
         this.sql.run('UPDATE dir_deletion_jobs SET retry_at=0, completed_at=NULL WHERE user_id=?', userId);
       else
@@ -453,6 +480,7 @@ export class SqliteRoomDirectory implements RoomDirectory {
       }
       this.sql.run('DELETE FROM dir_memberships WHERE user_id=?', userId);
       this.sql.run('DELETE FROM dir_participants WHERE user_id=?', userId);
+      this.sql.run('DELETE FROM dir_profile_names WHERE user_id=?', userId);
       this.sql.run(
         'UPDATE dir_deletion_jobs SET completed_at=?, provider_deleted=1, retry_at=0 WHERE user_id=?',
         now,

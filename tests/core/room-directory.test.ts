@@ -206,6 +206,22 @@ describe('SQLite room directory', () => {
     expect(job.rooms[0]!.role).toBe('member');
   });
 
+  it('claims display names atomically and releases them on rename or deletion', () => {
+    const store = directory();
+    expect(store.claimDisplayName(host.id, 'same captain')).toBe(true);
+    expect(store.claimDisplayName(guest.id, 'same captain')).toBe(false);
+    // The current owner may re-claim their own name.
+    expect(store.claimDisplayName(host.id, 'same captain')).toBe(true);
+    // Renaming releases the previous name for someone else.
+    expect(store.claimDisplayName(host.id, 'new captain')).toBe(true);
+    expect(store.claimDisplayName(guest.id, 'same captain')).toBe(true);
+    store.releaseDisplayName(guest.id);
+    expect(store.claimDisplayName(outsider.id, 'same captain')).toBe(true);
+    // Account deletion frees the name immediately.
+    store.requestDeletion(outsider.id, now);
+    expect(store.claimDisplayName(guest.id, 'same captain')).toBe(true);
+  });
+
   it('removes a sole-member room and survives a file-backed restart', () => {
     const root = mkdtempSync(join(tmpdir(), 'auctionarena-directory-'));
     const path = join(root, 'directory.sqlite');
