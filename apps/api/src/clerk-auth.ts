@@ -1,5 +1,6 @@
 import { verifyToken } from '@clerk/backend';
 import type { User } from '../../../packages/shared/src/domain';
+import { displayName } from './clerk-profile-name';
 
 export interface ClerkVerification {
   secretKey?: string;
@@ -23,11 +24,12 @@ export async function verifyClerkIdentity(
     throw new Error('An active user session is required.');
   }
   const name =
-    typeof payload.name === 'string' && payload.name.trim()
-      ? payload.name.trim()
-      : typeof payload.first_name === 'string' && payload.first_name.trim()
-        ? payload.first_name.trim()
-        : 'Auction fan';
+    displayName(payload.name) ||
+    displayName(
+      [displayName(payload.first_name), displayName(payload.last_name)].filter(Boolean).join(' '),
+    ) ||
+    displayName(payload.username) ||
+    'Auction fan';
   const fva = payload.fva;
   const firstFactorAge =
     Array.isArray(fva) && Number.isFinite(fva[0]) && fva[0] >= 0 && typeof payload.iat === 'number'
