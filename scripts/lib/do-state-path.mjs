@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { posix, win32 } from 'node:path';
 
 // Windows MAX_PATH is 260 including the terminating null, so a created path can
 // be at most 259 characters. Wrangler's per-object Durable Object SQLite name
@@ -7,8 +7,12 @@ export const WINDOWS_MAX_PATH = 259;
 const OBJECT_ID = '0'.repeat(64);
 const LONGEST_SUFFIX = '.sqlite-wal';
 
-export function doObjectDirectory(stateRoot, workerName, className) {
-  return join(stateRoot, 'v3', 'do', `${workerName}-${className}`);
+function pathApi(platform) {
+  return platform === 'win32' ? win32 : posix;
+}
+
+export function doObjectDirectory(stateRoot, workerName, className, platform = process.platform) {
+  return pathApi(platform).join(stateRoot, 'v3', 'do', `${workerName}-${className}`);
 }
 
 /**
@@ -25,8 +29,8 @@ export function findDoStatePathProblem({
   if (platform !== 'win32') return null;
   let worst = null;
   for (const className of classNames) {
-    const expected = join(
-      doObjectDirectory(stateRoot, workerName, className),
+    const expected = pathApi(platform).join(
+      doObjectDirectory(stateRoot, workerName, className, platform),
       `${OBJECT_ID}${LONGEST_SUFFIX}`,
     );
     if (expected.length <= maxLength) continue;

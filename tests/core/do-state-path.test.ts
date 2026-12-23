@@ -17,8 +17,11 @@ const failingRoot = `C:\\Users\\dev\\AppData\\Local\\Temp\\${'x'.repeat(126)}\\s
 
 describe('Durable Object state path preflight', () => {
   it('builds the per-object SQLite location used by Wrangler', () => {
-    expect(doObjectDirectory('C:\\state', workerName, 'RoomDurableObject')).toBe(
+    expect(doObjectDirectory('C:\\state', workerName, 'RoomDurableObject', 'win32')).toBe(
       'C:\\state\\v3\\do\\auctionarena-RoomDurableObject',
+    );
+    expect(doObjectDirectory('/var/state', workerName, 'RoomDurableObject', 'linux')).toBe(
+      '/var/state/v3/do/auctionarena-RoomDurableObject',
     );
   });
 

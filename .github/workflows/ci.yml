@@ -6,6 +6,37 @@ on:
 permissions:
   contents: read
 jobs:
+  verify-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      AA_EVIDENCE_DIR: _internal/ci-browser-linux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:local
+      - run: npm run test:auth
+      - run: npm run build
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+      - run: npm run check:deploy
+      - run: npm run check:staging -- --config-only
+      - run: npx playwright install chrome
+      # Screenshot baselines are Windows-only; the reward/comparison tests skip
+      # themselves on other platforms. Everything else runs on both.
+      - run: npm run test:e2e -- --trace off
+      - run: npm run test:a11y -- --trace off
+        if: success() || failure()
+        env:
+          AA_EVIDENCE_DIR: _internal/ci-a11y
   verify:
     runs-on: windows-latest
     timeout-minutes: 100

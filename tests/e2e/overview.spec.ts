@@ -1,6 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
+// The checked-in screenshot baselines were captured on Windows. Comparing them
+// on another platform would fail on font and anti-aliasing differences rather
+// than product regressions, so screenshot assertions run on Windows only.
+test.skip(process.platform !== 'win32', 'Screenshot baselines are recorded on Windows.');
+
 const evidence = process.env.AA_OVERVIEW_PHASE
   ? `docs/reports/evidence/WP-OVERVIEW-${process.env.AA_OVERVIEW_PHASE.toUpperCase()}`
   : null;
