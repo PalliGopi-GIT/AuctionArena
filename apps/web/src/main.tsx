@@ -1154,7 +1154,10 @@ function App({
                         </b>
                       </p>
                       <p>
-                        Late bid extension <b>10s remaining after a late bid</b>
+                        Late bid extension{' '}
+                        <b>
+                          {room.settings.lateExtension === false ? 'Off' : '10s remaining after a late bid'}
+                        </b>
                       </p>
                       <p>
                         Player pool{' '}
@@ -1831,7 +1834,8 @@ function App({
                         Timer <b>{settings.timerSeconds}s</b>
                       </p>
                       <p>
-                        Late extension <b>Reset to 10s after each late bid</b>
+                        Late extension{' '}
+                        <b>{settings.lateExtension === false ? 'Off' : 'Reset to 10s after each late bid'}</b>
                       </p>
                     </div>
                     <button type="button" className="text-button" onClick={() => setReview(false)}>
