@@ -141,26 +141,27 @@ npm run test:e2e
 npm run test:a11y
 ```
 
-Latest verified results on 30 November 2026:
+Latest verified results on 24 December 2026:
 
 | Check                       | Result                                                    |
 | --------------------------- | --------------------------------------------------------- |
-| Core suite                  | **342/342** tests across 28 files                         |
+| Core suite                  | **368/368** tests across 30 files                         |
 | Local integration           | **78/78** tests                                           |
-| Authentication              | **17/17** tests                                           |
-| Worker entry regression     | **21/21** tests                                           |
+| Authentication              | **21/21** tests                                           |
+| Worker entry regression     | **23/23** tests                                           |
 | Accessibility               | **4/4** tests                                             |
-| Full browser suite          | **90 passed, 1 failed, 1 skipped** (31.0 min)             |
-| Isolated browser retry      | Failed mobile room-isolation test passed **1/1**          |
+| Full browser suite          | **90 passed, 1 failed, 1 skipped** (32.0 min)             |
+| Isolated browser retry      | Failed mobile spectator test passed **1/1**               |
 | Format, typecheck, lint     | Pass; lint reports 0 errors and 11 React-hook warnings    |
 | Build and deployment checks | Pass; `check:deploy` and `check:staging --config-only` ok |
 | Production dependency audit | **0** reported vulnerabilities                            |
 
-The browser suite runs one worker with no retries. Two full runs each recorded
-90 passed, 1 failed and 1 skipped; each run's single failure was a different
-mobile join-flow test, and each passed on isolated rerun. The failure artifacts
-showed invitation setup not reaching the room, not an auction state mismatch.
-No third full run was started for documentation-only changes.
+The browser suite runs one worker with no retries. The single failure in this
+run was the mobile "late invited spectator is denied when spectators are
+disabled" test, which showed the join form rejecting its input instead of the
+room returning `ROOM_NOT_FOUND`; it passed on isolated rerun. That matches the
+intermittent mobile join-flow flake seen in earlier runs, not an auction state
+mismatch.
 
 Generated evidence is written to `docs/reports/evidence/`, which is git-ignored.
 
@@ -188,14 +189,14 @@ cost are not measured. See [Performance evidence](docs/PERFORMANCE.md).
 
 ## Deployment and authentication status
 
-| Surface                | Current state                                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Public Pages preview   | Live at `auctionarena.pages.dev` with an older bundle, Clerk Development (`pk_test_`) and platform-default headers   |
-| Local `hardening` tree | Current code: fail-closed Worker auth, shared security headers, corrected catalog metadata, state and ordering fixes |
-| Staging Worker         | Live with Clerk Development for integration checks                                                                   |
-| Production Worker      | Not deployed; `CLERK_ISSUER` is empty and protected routes return `503 AUTH_NOT_CONFIGURED`                          |
+| Surface              | Current state                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Public Pages preview | Live at `auctionarena.pages.dev` with an older bundle, Clerk Development (`pk_test_`) and platform-default headers                               |
+| Repository HEAD      | Current code on `fix/code-review-phase1`: fail-closed Worker auth, shared security headers, corrected catalog metadata, state and ordering fixes |
+| Staging Worker       | Live with Clerk Development for integration checks                                                                                               |
+| Production Worker    | Not deployed; `CLERK_ISSUER` is empty and protected routes return `503 AUTH_NOT_CONFIGURED`                                                      |
 
-The public preview does **not** include the local hardening changes. Refreshing
+The public preview does **not** include the current local changes. Refreshing
 Pages is a separate owner-approved deployment. Production remains blocked until
 the owner supplies an owned domain with DNS control; `pages.dev` and
 `workers.dev` hostnames are not eligible for a Clerk production instance.
@@ -212,7 +213,7 @@ has been performed. See [Deployment](docs/DEPLOYMENT.md) and
   loopback measurements.
 - The public beta uses Clerk Development; production auth is blocked on an
   owned domain and DNS access.
-- The deployed Pages bundle predates the current hardening branch.
+- The deployed Pages bundle predates the current branch.
 - The Worker has no Clerk webhook route, so Dashboard-initiated account
   deletions do not propagate to Worker room data.
 - The catalog includes 224 bundled player photos, 21 identical SVG placeholders
