@@ -746,6 +746,32 @@ function App({
       setNotice('Auction plan approved. The first lot is open.');
     });
   }
+  async function downloadPlan(code: string) {
+    await run(async () => {
+      const requestedIdentity = identityRef.current;
+      const credentials = credentialsRef.current;
+      const t = credentials.getToken ? await credentials.getToken() : credentials.token;
+      const response = await fetch(`/api/rooms/${code}/plan/export`, {
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          'X-Auction-Subject': requestedIdentity || '',
+          Authorization: `Bearer ${t || ''}`,
+        },
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(
+          (data as { message?: string }).message || 'The auction order could not be downloaded.',
+        );
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `auction-order-${code}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+  }
   async function confirmDeleteAuction() {
     const target = deleteTarget;
     if (!target || deleteConfirm !== 'DELETE' || deleteBusy || deletingAuction.current) return;
@@ -1462,6 +1488,11 @@ function App({
                       <Button secondary onClick={() => action('next')}>
                         {room.recallSummary?.status === 'offered' ? 'Finish auction' : 'Next player'}{' '}
                         <ArrowRight size={15} />
+                      </Button>
+                    )}
+                    {room.planSummary && (
+                      <Button secondary onClick={() => downloadPlan(room.code)}>
+                        <Download size={15} /> Download CSV
                       </Button>
                     )}
                     <button className="text-button" onClick={() => setModal('end')}>

@@ -287,8 +287,7 @@ export function createApp(store: LocalRoomStore, options: AppOptions) {
       room = store.get(c.req.param('code').toUpperCase(), user, true);
     if (room.hostId !== user.id)
       throw new RuleError('HOST_ONLY', 'Only the host can export the auction plan.');
-    if (!room.plan && !room.planDraft)
-      throw new RuleError('PLAN_REQUIRED', 'Generate and review an auction plan before exporting it.');
+    if (!room.plan) throw new RuleError('PLAN_REQUIRED', 'Approve an auction plan before exporting it.');
     return c.body(planCsv(room, catalog), 200, {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="auction-order-${room.code}.csv"`,

@@ -290,16 +290,12 @@ test('host previews, regenerates and approves a seeded plan while participants s
     expect(orderOf(regenerated)).not.toEqual(orderOf(beforeRegenerate));
     const approvedOrder = orderOf(regenerated);
 
-    // The host-only CSV endpoint still exports the pending order. The UI no longer
-    // shows a download button.
+    // The host-only CSV endpoint requires an approved plan; a pending order is refused.
     const draftCsvResponse = await page.request.get(`/api/rooms/${code}/plan/export`, {
       headers: { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('aa-token'))}` },
     });
-    expect(draftCsvResponse.status()).toBe(200);
-    const draftCsv = (await draftCsvResponse.text()).trim().split(/\r?\n/);
-    expect(draftCsv).toHaveLength(121);
-    expect(draftCsv[1]!.startsWith(`1,Opening Marquee,${approvedOrder[0]},`)).toBe(true);
-    expect(draftCsv[120]!.startsWith('120,')).toBe(true);
+    expect(draftCsvResponse.status()).toBe(400);
+    expect((await draftCsvResponse.json()).code).toBe('PLAN_REQUIRED');
     await expect(page.getByRole('button', { name: 'Download CSV' })).toHaveCount(0);
     await page.screenshot({ path: `${directory}/${testInfo.project.name}-plan-preview.png`, fullPage: true });
 
@@ -402,6 +398,7 @@ test('host previews, regenerates and approves a seeded plan while participants s
     expect(csv).toHaveLength(121);
     expect(csv[1]!.startsWith(`1,Opening Marquee,${approvedOrder[0]},`)).toBe(true);
     expect(csv[120]!.startsWith('120,')).toBe(true);
+    await expect(page.getByRole('button', { name: 'Download CSV' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Export order' })).toHaveCount(0);
 
     // A full reload re-reads the approved plan and resumes the same lot.
