@@ -145,7 +145,7 @@ Latest verified results on 24 December 2026:
 
 | Check                       | Result                                                    |
 | --------------------------- | --------------------------------------------------------- |
-| Core suite                  | **368/368** tests across 30 files                         |
+| Core suite                  | **374/374** tests across 32 files                         |
 | Local integration           | **78/78** tests                                           |
 | Authentication              | **21/21** tests                                           |
 | Worker entry regression     | **23/23** tests                                           |

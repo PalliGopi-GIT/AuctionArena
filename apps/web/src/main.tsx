@@ -72,6 +72,7 @@ import {
 } from './identity-session';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AuctionPlanPanel, type PlanPreviewView } from './components/AuctionPlanPanel';
+import { endAuctionConfirmation } from './end-auction-confirmation';
 function safeUser(): User | null {
   try {
     const u = JSON.parse(localStorage.getItem('aa-user') || 'null');
@@ -2002,11 +2003,7 @@ function App({
             )}
             {modal === 'end' && (
               <>
-                <p>
-                  {room?.status === 'WAITING'
-                    ? 'This closes the room before any player is auctioned. No team or player results will be created.'
-                    : 'This stops bidding and preserves completed sales. Any accepted leading bid on the current lot will be settled at its current price. Everyone will see the auction has ended.'}
-                </p>
+                <p>{room ? endAuctionConfirmation(room) : ''}</p>
                 <Button
                   onClick={async () => {
                     const ok = await action('end');

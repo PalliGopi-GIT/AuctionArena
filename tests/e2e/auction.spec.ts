@@ -417,6 +417,9 @@ for (const allowed of [true, false])
       await participant.getByRole('button', { name: /^Bid / }).click();
       await expect(spectator.locator('.leading')).toContainText('Chennai');
       await page.getByRole('button', { name: 'End auction', exact: true }).click();
+      await expect(page.getByRole('dialog')).toContainText(
+        `${lot.name} will be sold to Chennai Super Kings for ${money(lot.basePrice)}`,
+      );
       await page.getByRole('dialog').getByRole('button', { name: 'End auction', exact: true }).click();
       await expect(spectator.getByLabel('Auction totals')).toContainText(money(lot.basePrice));
       await expect.poll(() => socketStates.has('COMPLETED')).toBe(true);
