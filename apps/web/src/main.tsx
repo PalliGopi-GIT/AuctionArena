@@ -182,6 +182,7 @@ function App({
     deletingAuction = useRef<string | null>(null);
   const planRequest = useRef(0),
     planAuto = useRef('');
+  const deniedRooms = useRef(new Set<string>());
   const pendingModal = useRef('');
   const credentialsRef = useRef({ getToken, token });
   credentialsRef.current = { getToken, token };
@@ -197,6 +198,7 @@ function App({
     const changed = syncIdentitySession(sessionStorage, who?.id);
     if (changed || (previousIdentity.current && previousIdentity.current !== who?.id)) {
       suppressRoomRestore.current = false;
+      deniedRooms.current.clear();
       roomRef.current = null;
       snapshotRef.current = null;
       setRoom(null);
@@ -269,6 +271,7 @@ function App({
   }
   function activateRoom(d: Snapshot) {
     deletingRoom.current = null;
+    deniedRooms.current.delete(d.room.code);
     snapshotRef.current = null;
     roomRef.current = d.room;
     snapshot(d);
@@ -289,7 +292,7 @@ function App({
     api('/me')
       .then((d) => {
         if (generation !== profileRequest.current) return;
-        setRooms(d.rooms || []);
+        setRooms(((d.rooms || []) as RoomSummary[]).filter((r) => !deniedRooms.current.has(r.code)));
         setProfileUser(d.user);
       })
       .catch(() => {});
@@ -364,6 +367,7 @@ function App({
       syncClock: setOffset,
       accessLost: (message) => {
         if (deletingRoom.current) return;
+        deniedRooms.current.add(room.code);
         roomRef.current = null;
         snapshotRef.current = null;
         setRoom(null);
@@ -484,6 +488,7 @@ function App({
           type: 'plan-preview',
           mode: room.settings.mode ?? 'standard',
         });
+        if (roomRef.current?.code !== room.code) return;
         snapshot(d);
         const plan = await api(`/rooms/${room.code}/plan`);
         if (
