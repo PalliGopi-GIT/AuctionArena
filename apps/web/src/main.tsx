@@ -402,7 +402,8 @@ function App({
       })
       .catch(() => {
         if (active && !suppressRoomRestore.current) {
-          setJoinValue(new URLSearchParams(location.search).get('invite') || c);
+          const supplied = new URLSearchParams(location.search).get('invite');
+          setJoinValue(supplied ? `${location.origin}/?room=${c}&invite=${encodeURIComponent(supplied)}` : c);
           setModal('join');
         }
       })
