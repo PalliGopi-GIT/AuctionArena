@@ -121,6 +121,33 @@ test('invitation renewal, invalid invite, leave and close before start', async (
   }
 });
 
+test('a signed-in invitee opening an invitation link gets that link prefilled in the join form', async ({
+  page,
+  browser,
+}, testInfo) => {
+  const { code, invite } = await create(page);
+  const guestContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5273',
+    viewport: testInfo.project.use.viewport,
+    isMobile: !!testInfo.project.use.isMobile,
+    hasTouch: !!testInfo.project.use.hasTouch,
+  });
+  const guest = await guestContext.newPage();
+  try {
+    await guest.goto(`/?room=${code}&invite=${invite}`);
+    await guest.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
+    await login(guest, 'Invited guest');
+    const joinButton = guest.getByRole('button', { name: 'Join private auction' });
+    await joinButton.waitFor({ state: 'visible', timeout: 20_000 });
+    const link = `${new URL(guest.url()).origin}/?room=${code}&invite=${invite}`;
+    await expect(guest.getByLabel('Room code or invitation link')).toHaveValue(link);
+    await joinButton.click();
+    await expect(guest.getByRole('heading', { name: 'Browser auction' })).toBeVisible();
+  } finally {
+    await guestContext.close();
+  }
+});
+
 test('switching local profiles clears the prior private room and invitation', async ({ page }) => {
   const { code } = await create(page);
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();
