@@ -251,6 +251,21 @@ describe('DirectoryDurableObject', () => {
     expect(current).toMatchObject({ job: { completedAt: now + 4000, rooms: [] } });
   });
 
+  it('claims a display name atomically and rejects a competing claim', async () => {
+    const { object } = setup();
+    const claim = (userId: string, nameKey: string) =>
+      object.fetch(post(`/internal/users/${userId}/profile-name`, { nameKey }));
+    expect((await claim('user_host', 'same captain')).status).toBe(200);
+    const conflict = await claim('user_guest', 'same captain');
+    expect(conflict.status).toBe(409);
+    expect(await json(conflict)).toMatchObject({ code: 'NAME_TAKEN' });
+    expect((await claim('user_host', 'same captain')).status).toBe(200);
+    expect(
+      (await object.fetch(internal('/internal/users/user_host/profile-name', { method: 'DELETE' }))).status,
+    ).toBe(200);
+    expect((await claim('user_guest', 'same captain')).status).toBe(200);
+  });
+
   it('maps malformed JSON, snapshots and unknown routes to JSON errors', async () => {
     const { object } = setup();
     const malformed = await object.fetch(internal('/internal/rooms', { method: 'POST', body: '{' }));

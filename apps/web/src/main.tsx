@@ -72,6 +72,7 @@ import {
 } from './identity-session';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AuctionPlanPanel, type PlanPreviewView } from './components/AuctionPlanPanel';
+import { endAuctionConfirmation } from './end-auction-confirmation';
 function safeUser(): User | null {
   try {
     const u = JSON.parse(localStorage.getItem('aa-user') || 'null');
@@ -140,6 +141,7 @@ function App({
     [room, setRoom] = useState<Room | null>(null),
     [rooms, setRooms] = useState<RoomSummary[]>([]);
   const suppressRoomRestore = useRef(false);
+  const joiningRoom = useRef<string | null>(null);
   const [historyRevision, setHistoryRevision] = useState(0);
   const [settings, setSettings] = useState<Settings>(() => settingsForMode('standard')),
     [review, setReview] = useState(false),
@@ -181,6 +183,7 @@ function App({
     deletingAuction = useRef<string | null>(null);
   const planRequest = useRef(0),
     planAuto = useRef('');
+  const deniedRooms = useRef(new Set<string>());
   const pendingModal = useRef('');
   const credentialsRef = useRef({ getToken, token });
   credentialsRef.current = { getToken, token };
@@ -196,6 +199,7 @@ function App({
     const changed = syncIdentitySession(sessionStorage, who?.id);
     if (changed || (previousIdentity.current && previousIdentity.current !== who?.id)) {
       suppressRoomRestore.current = false;
+      deniedRooms.current.clear();
       roomRef.current = null;
       snapshotRef.current = null;
       setRoom(null);
@@ -268,6 +272,7 @@ function App({
   }
   function activateRoom(d: Snapshot) {
     deletingRoom.current = null;
+    deniedRooms.current.delete(d.room.code);
     snapshotRef.current = null;
     roomRef.current = d.room;
     snapshot(d);
@@ -288,7 +293,7 @@ function App({
     api('/me')
       .then((d) => {
         if (generation !== profileRequest.current) return;
-        setRooms(d.rooms || []);
+        setRooms(((d.rooms || []) as RoomSummary[]).filter((r) => !deniedRooms.current.has(r.code)));
         setProfileUser(d.user);
       })
       .catch(() => {});
@@ -363,6 +368,7 @@ function App({
       syncClock: setOffset,
       accessLost: (message) => {
         if (deletingRoom.current) return;
+        deniedRooms.current.add(room.code);
         roomRef.current = null;
         snapshotRef.current = null;
         setRoom(null);
@@ -381,6 +387,7 @@ function App({
   useEffect(() => {
     if (!who) return;
     let active = true;
+    const restoreIdentity = who.id;
     const c = new URLSearchParams(location.search).get('room');
     if (!c) {
       setRestoringRoom(false);
@@ -396,10 +403,17 @@ function App({
         history.replaceState(null, '', `?room=${c}`);
       })
       .catch(() => {
-        if (active && !suppressRoomRestore.current) {
-          setJoinValue(new URLSearchParams(location.search).get('invite') || c);
-          setModal('join');
-        }
+        if (
+          !active ||
+          suppressRoomRestore.current ||
+          roomRef.current ||
+          joiningRoom.current ||
+          identityRef.current !== restoreIdentity
+        )
+          return;
+        const supplied = new URLSearchParams(location.search).get('invite');
+        setJoinValue(supplied ? `${location.origin}/?room=${c}&invite=${encodeURIComponent(supplied)}` : c);
+        setModal('join');
       })
       .finally(() => {
         if (active) setRestoringRoom(false);
@@ -483,6 +497,7 @@ function App({
           type: 'plan-preview',
           mode: room.settings.mode ?? 'standard',
         });
+        if (roomRef.current?.code !== room.code) return;
         snapshot(d);
         const plan = await api(`/rooms/${room.code}/plan`);
         if (
@@ -744,6 +759,32 @@ function App({
       setScreen('room');
       history.replaceState(null, '', `?room=${target.code}`);
       setNotice('Auction plan approved. The first lot is open.');
+    });
+  }
+  async function downloadPlan(code: string) {
+    await run(async () => {
+      const requestedIdentity = identityRef.current;
+      const credentials = credentialsRef.current;
+      const t = credentials.getToken ? await credentials.getToken() : credentials.token;
+      const response = await fetch(`/api/rooms/${code}/plan/export`, {
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          'X-Auction-Subject': requestedIdentity || '',
+          Authorization: `Bearer ${t || ''}`,
+        },
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(
+          (data as { message?: string }).message || 'The auction order could not be downloaded.',
+        );
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `auction-order-${code}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
     });
   }
   async function confirmDeleteAuction() {
@@ -1154,7 +1195,10 @@ function App({
                         </b>
                       </p>
                       <p>
-                        Late bid extension <b>10s remaining after a late bid</b>
+                        Late bid extension{' '}
+                        <b>
+                          {room.settings.lateExtension === false ? 'Off' : '10s remaining after a late bid'}
+                        </b>
                       </p>
                       <p>
                         Player pool{' '}
@@ -1459,6 +1503,11 @@ function App({
                       <Button secondary onClick={() => action('next')}>
                         {room.recallSummary?.status === 'offered' ? 'Finish auction' : 'Next player'}{' '}
                         <ArrowRight size={15} />
+                      </Button>
+                    )}
+                    {room.planSummary && (
+                      <Button secondary onClick={() => downloadPlan(room.code)}>
+                        <Download size={15} /> Download CSV
                       </Button>
                     )}
                     <button className="text-button" onClick={() => setModal('end')}>
@@ -1831,7 +1880,8 @@ function App({
                         Timer <b>{settings.timerSeconds}s</b>
                       </p>
                       <p>
-                        Late extension <b>Reset to 10s after each late bid</b>
+                        Late extension{' '}
+                        <b>{settings.lateExtension === false ? 'Off' : 'Reset to 10s after each late bid'}</b>
                       </p>
                     </div>
                     <button type="button" className="text-button" onClick={() => setReview(false)}>
@@ -1924,10 +1974,16 @@ function App({
                     const parsed = parseJoinInput(joinValue);
                     if (!parsed.code || !/^[A-Z0-9]{4,12}$/.test(parsed.code))
                       throw new Error('Enter a valid room code or invitation link.');
-                    const d = await api(
-                      '/rooms/' + parsed.code + '/join',
-                      parsed.token ? { inviteToken: parsed.token } : {},
-                    );
+                    joiningRoom.current = parsed.code;
+                    let d: Snapshot;
+                    try {
+                      d = await api(
+                        '/rooms/' + parsed.code + '/join',
+                        parsed.token ? { inviteToken: parsed.token } : {},
+                      );
+                    } finally {
+                      joiningRoom.current = null;
+                    }
                     activateRoom(d);
                     setCode(parsed.code);
                     setInvite(parsed.token || '');
@@ -1967,11 +2023,7 @@ function App({
             )}
             {modal === 'end' && (
               <>
-                <p>
-                  {room?.status === 'WAITING'
-                    ? 'This closes the room before any player is auctioned. No team or player results will be created.'
-                    : 'This stops bidding and preserves completed sales. Any accepted leading bid on the current lot will be settled at its current price. Everyone will see the auction has ended.'}
-                </p>
+                <p>{room ? endAuctionConfirmation(room) : ''}</p>
                 <Button
                   onClick={async () => {
                     const ok = await action('end');

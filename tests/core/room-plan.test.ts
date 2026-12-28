@@ -230,15 +230,12 @@ describe('WP-H room plan persistence and host-only access', () => {
     }
   });
 
-  it('exports draft and approved orders as host-only CSV', async () => {
+  it('exports only an approved order as host-only CSV', async () => {
     const f = await fixture();
     await f.action(host, f.hostToken, { id: 'plan-1', type: 'plan-preview', mode: 'quick' });
     const early = await f.app.request(`/api/rooms/${f.code}/plan/export`, { headers: auth(f.hostToken) });
-    expect(early.status).toBe(200);
-    const draftLines = (await early.text()).trim().split(/\r?\n/);
-    expect(draftLines).toHaveLength(81);
-    expect(draftLines[0]).toContain('position,set name,player ID');
-    expect(draftLines[1]).toContain('Opening Marquee');
+    expect(early.status).toBe(400);
+    expect(await early.json()).toMatchObject({ code: 'PLAN_REQUIRED' });
     await f.action(host, f.hostToken, { id: 'plan-approve-1', type: 'plan-approve', planVersion: 1 });
     const response = await f.app.request(`/api/rooms/${f.code}/plan/export`, { headers: auth(f.hostToken) });
     expect(response.status).toBe(200);
@@ -247,7 +244,6 @@ describe('WP-H room plan persistence and host-only access', () => {
     expect(lines).toHaveLength(81);
     expect(lines[0]).toContain('position,set name,player ID');
     expect(lines[1]).toContain('Opening Marquee');
-    expect(lines).toEqual(draftLines);
     const guestResponse = await f.app.request(`/api/rooms/${f.code}/plan/export`, {
       headers: auth(f.guestToken),
     });

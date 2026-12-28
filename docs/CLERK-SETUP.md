@@ -49,6 +49,44 @@ Do not commit `.env.local`, paste keys into issues, or print them in logs.
 | `CLERK_WEBHOOK_SIGNING_SECRET` | Server only, local Node runtime | Verifies `POST /api/webhooks/clerk`                                                                       |
 | `CLERK_INSTANCE_ID`            | Server, optional                | Rejects webhooks from a different Clerk instance                                                          |
 
+## Display names in session tokens
+
+Clerk's default session token carries only identity/session claims (`sub`, `sid`,
+`iss`, `azp`, `exp`, `iat`, `nbf`, `sts`, `fva`) — it has no `name`,
+`first_name`, `last_name` or `username`. The Worker derives the player name from
+the verified token claims only (`apps/api/src/clerk-auth.ts`), in this order:
+`name` → `first_name` + `last_name` → `username` → `Auction fan`. If the
+dashboard does not add a name claim, every Worker-authenticated player shows as
+"Auction fan".
+
+To give players their real name, add a **custom session claim** in the Clerk
+Dashboard (Configure → Sessions → Customize session token):
+
+```json
+{
+  "name": "{{user.full_name}}",
+  "first_name": "{{user.first_name}}",
+  "last_name": "{{user.last_name}}",
+  "username": "{{user.username}}"
+}
+```
+
+Any one of these is enough; the Worker uses the first non-empty value after
+sanitising (control characters stripped, whitespace collapsed, 60 chars max).
+`name` is preferred and, when present, is what a user sees. Because the first
+non-empty claim wins, `name` must map to `full_name` only — never to email,
+phone, metadata or another field. The local Node runtime additionally projects
+profile names from the Clerk Backend API (cached 5 minutes), but the Worker reads
+claims only — no per-request Clerk lookup or cache is performed there.
+
+`username` is a user-chosen handle, so enabling it lets a player pick their
+room display name without going through the app's rename validation; remove it
+from the mapping above if only account names should be shown.
+
+This is a dashboard setting, so applying it to staging/production is an
+owner-approved step. Verify afterwards by signing in and calling `GET /api/me`:
+the returned `user.name` must not be "Auction fan".
+
 The Worker does **not** expose the webhook route; see the limitation in
 [CLERK-PRODUCTION.md](CLERK-PRODUCTION.md).
 

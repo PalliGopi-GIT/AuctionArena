@@ -140,6 +140,28 @@ export class DirectoryDurableObject {
         const user: User = { id: userId, name };
         return json(this.directory.exportUser(user, time(url.searchParams.get('now') ?? undefined)));
       }
+      const profileName = /^\/internal\/users\/([^/]+)\/profile-name$/.exec(path);
+      if (profileName) {
+        const userId = decodeSegment(profileName[1]!);
+        if (!userId) return json({ code: 'INVALID_INPUT', message: 'A user ID is required.' }, 400);
+        if (request.method === 'DELETE') {
+          this.directory.releaseDisplayName(userId);
+          return json({ released: true });
+        }
+        if (request.method === 'POST') {
+          const input = await body(request),
+            nameKey = typeof input.nameKey === 'string' ? input.nameKey : '';
+          if (!nameKey || nameKey.length > 200)
+            return json({ code: 'INVALID_INPUT', message: 'A display-name key is required.' }, 400);
+          return this.directory.claimDisplayName(userId, nameKey)
+            ? json({ claimed: true })
+            : json(
+                { code: 'NAME_TAKEN', message: 'That display name is already in use. Choose another.' },
+                409,
+              );
+        }
+        return json({ code: 'NOT_FOUND', message: 'Not found.' }, 404);
+      }
       const userDeleted = /^\/internal\/users\/([^/]+)\/deleted$/.exec(path);
       if (userDeleted && request.method === 'GET') {
         const userId = decodeSegment(userDeleted[1]!);

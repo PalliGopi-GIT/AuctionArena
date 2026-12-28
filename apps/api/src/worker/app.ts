@@ -5,17 +5,23 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import { settingsSchema } from '../../../../packages/shared/src/index';
 import { withSecurityHeaders } from '../../../../packages/shared/src/http-security';
-import { normalizeProfileName, profileNameError } from '../../../../packages/shared/src/profile-rules';
+import {
+  normalizeProfileName,
+  profileNameError,
+  profileNameKey,
+} from '../../../../packages/shared/src/profile-rules';
 import { RuleError } from '../../../../packages/engine/src/index';
 import { allowedOrigins, verifyClerkIdentity } from '../clerk-auth';
 import { clerkUserDeletion, clerkUserRename } from '../accounts';
 import {
+  claimDisplayName,
   completeDeletion,
   DirectoryClientError,
   exportUser,
   isUserDeleted,
   listUserRooms,
   markProviderDeleted,
+  releaseDisplayName,
   requestAccountDeletion,
   retryDeletion,
 } from './directory';
@@ -354,9 +360,39 @@ export function createWorkerApp(options: WorkerAppOptions = {}) {
       return c.json({ code: 'INVALID_NAME', message: invalid, requestId: c.get('requestId') }, 400);
     }
     const user = c.get('user');
+    const nameKey = profileNameKey(name);
+    const previousKey = profileNameKey(user.name);
+    // The directory is the single atomic arbiter of display-name ownership.
+    // Users who already share a provider name can still sign in and play; the
+    // rule only applies when claiming a name through this route.
+    if (c.env.DIRECTORY) {
+      try {
+        await claimDisplayName(c.env, user.id, nameKey);
+      } catch (error) {
+        if (error instanceof DirectoryClientError && error.code === 'NAME_TAKEN') {
+          return c.json({ code: 'NAME_TAKEN', message: error.message, requestId: c.get('requestId') }, 409);
+        }
+        return directoryFailure(c, error);
+      }
+    }
     try {
       await renameIdentity(user.id, name, c.env);
     } catch (error) {
+      // The provider rename failed, so give the name back. Restore the previous
+      // claim when it is still free; otherwise just release the new one.
+      if (c.env.DIRECTORY && previousKey !== nameKey) {
+        try {
+          if (previousKey) {
+            await claimDisplayName(c.env, user.id, previousKey).catch(() =>
+              releaseDisplayName(c.env, user.id),
+            );
+          } else {
+            await releaseDisplayName(c.env, user.id);
+          }
+        } catch {
+          console.error('Worker display-name release failed', c.get('requestId'));
+        }
+      }
       return directoryFailure(c, error);
     }
     // Existing room labels are updated through the same binding. The provider

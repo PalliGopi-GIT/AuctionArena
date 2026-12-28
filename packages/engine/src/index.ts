@@ -611,7 +611,7 @@ export function applyAction(original: Room, userId: string, action: Action, now:
       if (restriction) throw new RuleError(restriction.code, restriction.message);
       room.currentBid = action.amount;
       room.leadingTeamId = team!.id;
-      if (room.deadline! - now < 10000) {
+      if (room.settings.lateExtension !== false && room.deadline! - now < 10000) {
         room.deadline = now + 10000;
         room.extensions++;
         event(room, now, 'timer_extended', 'Late bid accepted. Timer extended to 10 seconds.');

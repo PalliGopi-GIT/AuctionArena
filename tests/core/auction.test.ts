@@ -240,6 +240,33 @@ describe('Phase 1 server-authoritative rules', () => {
     expect(room.deadline).toBe(f.now() + 39000);
     expect(codeOf(() => applyAction(room, host.id, bid(room, 110), f.now() + 29500))).toBe('ALREADY_LEADING');
   });
+  it('late bids do not extend the timer when lateExtension is disabled', () => {
+    const f = fixture({ lateExtension: false });
+    const started = f.store.action(f.code, host, act('start'));
+    const deadline = started.deadline!;
+    const room = applyAction(started, host.id, bid(started), deadline - 1000);
+    expect(room.currentBid).toBe(100);
+    expect(room.extensions).toBe(0);
+    expect(room.deadline).toBe(deadline);
+  });
+  it('bids before the deadline are still accepted when lateExtension is disabled', () => {
+    const f = fixture({ lateExtension: false });
+    const started = f.store.action(f.code, host, act('start'));
+    const deadline = started.deadline!;
+    const room = applyAction(started, host.id, bid(started), deadline - 15000);
+    expect(room.currentBid).toBe(100);
+    expect(room.extensions).toBe(0);
+    expect(room.deadline).toBe(deadline);
+  });
+  it('late bids still extend the timer under the default lateExtension setting', () => {
+    const f = fixture();
+    const started = f.store.action(f.code, host, act('start'));
+    const deadline = started.deadline!;
+    const room = applyAction(started, host.id, bid(started), deadline - 1000);
+    expect(room.currentBid).toBe(100);
+    expect(room.extensions).toBe(1);
+    expect(room.deadline).toBe(deadline - 1000 + 10000);
+  });
   it('full squads and overseas limits are enforced', () => {
     const f = fixture({ maxOverseas: 0 });
     let room = f.store.action(f.code, host, act('start'));

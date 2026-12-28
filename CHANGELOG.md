@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Derive Worker display names from verified Clerk session claims (`name`, then
+  `first_name` + `last_name`, then `username`, else "Auction fan") and document
+  the required Clerk custom session claim.
+- Honour the `lateExtension` setting on late bids; show it as Off in the room
+  rules and plan review when disabled.
+- Require an approved auction plan for the host-only CSV export in both the
+  local server and the Worker, and add a host-only Download CSV button.
 - Removed superseded infrastructure and archived historical engineering material.
 - Isolated browser-test builds from deployable bundles.
 - Retained the Windows Durable Object persistence path-length guard and local benchmark tooling.

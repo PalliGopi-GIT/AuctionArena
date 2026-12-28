@@ -16,7 +16,12 @@ export interface DoStatePathProblem {
   message: string;
 }
 
-export function doObjectDirectory(stateRoot: string, workerName: string, className: string): string;
+export function doObjectDirectory(
+  stateRoot: string,
+  workerName: string,
+  className: string,
+  platform?: NodeJS.Platform,
+): string;
 export function findDoStatePathProblem(options: DoStatePathOptions): DoStatePathProblem | null;
 export function stripJsonComments(text: string): string;
 

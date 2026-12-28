@@ -49,9 +49,12 @@ bid guard. `stateVersion` tracks bid-relevant state separately from the replay
 ## Time and settlement
 
 A new lot starts with at least 15 seconds. An accepted bid must leave at least
-10 seconds on the same server clock; a retried or rejected bid leaves the
-existing deadline intact. Durable Object alarms check the persisted deadline
-before settling, so a browser countdown is never the authority. After a runtime
+10 seconds on the same server clock; when `lateExtension` is enabled (the
+default) a bid inside the final 10 seconds resets the deadline to 10 seconds,
+and when it is disabled the deadline is left unchanged. A retried or rejected
+bid leaves the existing deadline intact. Durable Object alarms check the
+persisted deadline before settling, so a browser countdown is never the
+authority. After a runtime
 restart without the host socket, the room holds the remaining time until the
 host reconnects and resumes.
 

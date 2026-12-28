@@ -53,6 +53,23 @@ describe('Clerk SDK session verification with ephemeral signing keys', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ user: { id: 'user_host', name: 'Verified Host' }, rooms: [] });
   });
+  const nameClaims: [string, Record<string, unknown>, string][] = [
+    [
+      'first and last name claims',
+      { name: undefined, first_name: 'Verified', last_name: 'Host' },
+      'Verified Host',
+    ],
+    ['username claim', { name: undefined, first_name: undefined, username: 'host_user' }, 'host_user'],
+    ['control characters in a claim', { name: '  Evil\u0000\u001b[31m   Name  ' }, 'Evil [31m Name'],
+    ['no name claims', { name: undefined, first_name: undefined }, 'Auction fan'],
+  ];
+  for (const [label, claims, expected] of nameClaims)
+    it(`derives the display name from ${label}`, async () => {
+      const { app } = fixture();
+      const response = await app.request('/api/me', { headers: headers(jwt(claims)) });
+      expect(response.status).toBe(200);
+      expect((await response.json()).user).toEqual({ id: 'user_host', name: expected });
+    });
   const invalid: [string, Record<string, unknown>][] = [
     ['expired', { exp: Math.floor(Date.now() / 1000) - 60 }],
     ['not active yet', { nbf: Math.floor(Date.now() / 1000) + 3600 }],

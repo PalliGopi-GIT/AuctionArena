@@ -82,6 +82,18 @@ export async function deleteRoom(env: WorkerEnv, code: string, now: number): Pro
     body: JSON.stringify({ now }),
   });
 }
+/** Atomically reserve a display-name key. Throws NAME_TAKEN (409) on a conflict. */
+export async function claimDisplayName(env: WorkerEnv, userId: string, nameKey: string): Promise<void> {
+  await call<{ claimed?: unknown }>(env, `/internal/users/${encodeURIComponent(userId)}/profile-name`, {
+    method: 'POST',
+    body: JSON.stringify({ nameKey }),
+  });
+}
+export async function releaseDisplayName(env: WorkerEnv, userId: string): Promise<void> {
+  await call<{ released?: unknown }>(env, `/internal/users/${encodeURIComponent(userId)}/profile-name`, {
+    method: 'DELETE',
+  });
+}
 export async function isUserDeleted(env: WorkerEnv, userId: string): Promise<boolean> {
   const body = await call<{ deleted?: unknown }>(
     env,

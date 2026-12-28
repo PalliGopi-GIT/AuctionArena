@@ -515,6 +515,70 @@ describe('Cloudflare Worker entry', () => {
     expect(renames).toHaveLength(1);
   });
 
+  it('returns NAME_TAKEN when the directory already holds the name', async () => {
+    const directory = new FakeNamespace((request) => {
+      if (request.url.endsWith('/profile-name'))
+        return Response.json(
+          { code: 'NAME_TAKEN', message: 'That display name is already in use. Choose another.' },
+          { status: 409 },
+        );
+      return Response.json({ ok: true });
+    });
+    let renamed = 0;
+    const app = createWorkerApp({
+      verify,
+      renameIdentity: async () => {
+        renamed++;
+      },
+    });
+    const response = await app.request(
+      '/api/me',
+      {
+        method: 'PATCH',
+        headers: { ...auth(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: 'Taken Name' }),
+      },
+      environment(noopRoom(), { DIRECTORY: directory }),
+    );
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe('NAME_TAKEN');
+    expect(renamed).toBe(0);
+  });
+
+  it('releases the claimed name when the provider rename fails', async () => {
+    const calls: string[] = [];
+    const directory = new FakeNamespace(async (request) => {
+      const path = new URL(request.url).pathname;
+      calls.push(`${request.method} ${path}`);
+      if (request.method === 'POST' && path.endsWith('/profile-name')) {
+        const body = (await request.clone().json()) as { nameKey?: string };
+        // Restoring the previous name loses a race to someone else.
+        if (body.nameKey === 'verified host')
+          return Response.json({ code: 'NAME_TAKEN', message: 'Taken' }, { status: 409 });
+      }
+      return Response.json({ ok: true });
+    });
+    const app = createWorkerApp({
+      verify,
+      renameIdentity: async () => {
+        throw new Error('provider down');
+      },
+    });
+    const response = await app.request(
+      '/api/me',
+      {
+        method: 'PATCH',
+        headers: { ...auth(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: 'New Name' }),
+      },
+      environment(noopRoom(), { DIRECTORY: directory }),
+    );
+    expect(response.status).toBe(500);
+    // Claimed the new name, tried to restore the old one, then released it.
+    expect(calls[0]).toBe('POST /internal/users/user_host/profile-name');
+    expect(calls).toContain('DELETE /internal/users/user_host/profile-name');
+  });
+
   it('fails display-name updates closed without a provider secret', async () => {
     const app = createWorkerApp({ verify });
     const response = await app.request(
