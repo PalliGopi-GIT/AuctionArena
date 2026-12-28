@@ -148,6 +148,76 @@ test('a signed-in invitee opening an invitation link gets that link prefilled in
   }
 });
 
+test('a late room restore failure cannot reopen the join dialog after joining', async ({
+  page,
+  browser,
+}, testInfo) => {
+  const { code, invite } = await create(page);
+  const guestContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5273',
+    viewport: testInfo.project.use.viewport,
+    isMobile: !!testInfo.project.use.isMobile,
+    hasTouch: !!testInfo.project.use.hasTouch,
+  });
+  const guest = await guestContext.newPage();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = () => resolve();
+  });
+  let captured!: () => void;
+  const seen = new Promise<void>((resolve) => {
+    captured = () => resolve();
+  });
+  let delivered!: () => void;
+  const finished = new Promise<void>((resolve) => {
+    delivered = () => resolve();
+  });
+  let heldStatus = 0;
+  let heldOnce = false;
+  const restorePath = `/api/rooms/${code}`;
+  await guest.route('**/api/rooms/**', async (route) => {
+    const request = route.request();
+    if (!heldOnce && request.method() === 'GET' && new URL(request.url()).pathname === restorePath) {
+      heldOnce = true;
+      const response = await route.fetch();
+      heldStatus = response.status();
+      captured();
+      await held;
+      await route.fulfill({ response });
+      delivered();
+      return;
+    }
+    await route.continue();
+  });
+  try {
+    await guest.goto(`/?room=${code}&invite=${invite}`);
+    await guest.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
+    await login(guest, 'Late restore guest');
+    const joinButton = guest.getByRole('button', { name: 'Join private auction' });
+    await joinButton.waitFor({ state: 'visible', timeout: 20_000 });
+    await seen;
+    expect(heldStatus).toBe(404);
+    const link = `${new URL(guest.url()).origin}/?room=${code}&invite=${invite}`;
+    await guest.getByLabel('Room code or invitation link').fill(link);
+    await joinButton.click();
+    const heading = guest.getByRole('heading', { name: 'Browser auction' });
+    await expect(heading).toBeVisible();
+    release();
+    await finished;
+    await guest.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+    await expect(guest.getByRole('dialog')).toHaveCount(0);
+    await expect(heading).toBeVisible();
+  } finally {
+    release();
+    await guestContext.close();
+  }
+});
+
 test('switching local profiles clears the prior private room and invitation', async ({ page }) => {
   const { code } = await create(page);
   await page.getByRole('button', { name: /Mumbai Indians/ }).click();

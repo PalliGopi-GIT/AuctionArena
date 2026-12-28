@@ -141,6 +141,7 @@ function App({
     [room, setRoom] = useState<Room | null>(null),
     [rooms, setRooms] = useState<RoomSummary[]>([]);
   const suppressRoomRestore = useRef(false);
+  const joiningRoom = useRef<string | null>(null);
   const [historyRevision, setHistoryRevision] = useState(0);
   const [settings, setSettings] = useState<Settings>(() => settingsForMode('standard')),
     [review, setReview] = useState(false),
@@ -386,6 +387,7 @@ function App({
   useEffect(() => {
     if (!who) return;
     let active = true;
+    const restoreIdentity = who.id;
     const c = new URLSearchParams(location.search).get('room');
     if (!c) {
       setRestoringRoom(false);
@@ -401,11 +403,17 @@ function App({
         history.replaceState(null, '', `?room=${c}`);
       })
       .catch(() => {
-        if (active && !suppressRoomRestore.current) {
-          const supplied = new URLSearchParams(location.search).get('invite');
-          setJoinValue(supplied ? `${location.origin}/?room=${c}&invite=${encodeURIComponent(supplied)}` : c);
-          setModal('join');
-        }
+        if (
+          !active ||
+          suppressRoomRestore.current ||
+          roomRef.current ||
+          joiningRoom.current ||
+          identityRef.current !== restoreIdentity
+        )
+          return;
+        const supplied = new URLSearchParams(location.search).get('invite');
+        setJoinValue(supplied ? `${location.origin}/?room=${c}&invite=${encodeURIComponent(supplied)}` : c);
+        setModal('join');
       })
       .finally(() => {
         if (active) setRestoringRoom(false);
@@ -1966,10 +1974,16 @@ function App({
                     const parsed = parseJoinInput(joinValue);
                     if (!parsed.code || !/^[A-Z0-9]{4,12}$/.test(parsed.code))
                       throw new Error('Enter a valid room code or invitation link.');
-                    const d = await api(
-                      '/rooms/' + parsed.code + '/join',
-                      parsed.token ? { inviteToken: parsed.token } : {},
-                    );
+                    joiningRoom.current = parsed.code;
+                    let d: Snapshot;
+                    try {
+                      d = await api(
+                        '/rooms/' + parsed.code + '/join',
+                        parsed.token ? { inviteToken: parsed.token } : {},
+                      );
+                    } finally {
+                      joiningRoom.current = null;
+                    }
                     activateRoom(d);
                     setCode(parsed.code);
                     setInvite(parsed.token || '');
